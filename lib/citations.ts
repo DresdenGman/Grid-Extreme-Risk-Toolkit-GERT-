@@ -35,11 +35,11 @@ export function doiUrl(doi: string) {
   return `https://doi.org/${doi}`;
 }
 
-/** Counts from the 2026-11-17 re-run: pytest 142 passed, vitest 51 passed. */
+/** Counts from the 2026-12-05 re-run: pytest 147 passed, vitest 83 passed. */
 export const TEST_RUN = {
-  asOf: '2026-11-17',
-  backend: 142,
-  frontend: 51,
+  asOf: '2026-12-05',
+  backend: 147,
+  frontend: 83,
 } as const;
 
 /** Approved footer line. 796e768 is a later main merge, not the v1.2.0 archive. */

@@ -38,9 +38,9 @@ def test_readme_hero_matches_the_community_ledger():
     assert "10.5281/zenodo.22975251" in README
     assert "+75.8%" not in README
     citation = (ROOT / "lib" / "citations.ts").read_text(encoding="utf-8")
-    assert "backend: 142" in citation
-    assert "frontend: 51" in citation
-    assert "Automated tests passing on 2026-11-17: 142 backend and 51 frontend." in README
+    assert "backend: 147" in citation
+    assert "frontend: 83" in citation
+    assert "Automated tests passing on 2026-12-05: 147 backend and 83 frontend." in README
 
 
 def _checker(case: str, capacity: int, reduction: int) -> dict:
