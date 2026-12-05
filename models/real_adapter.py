@@ -19,6 +19,7 @@ from models.artifacts import (
     LoadedModelArtifact,
 )
 from models.interfaces import ModelInterface
+from models.promotion_gate import coverage_gate_failure
 from models.quantiles import enforce_quantile_monotonicity
 
 logger = logging.getLogger("gert_backend")
@@ -75,6 +76,20 @@ class RealModelAdapter(ModelInterface):
     @property
     def validation_status(self) -> str:
         return self._meta.validation_status
+
+    def production_gate_failure(self) -> str | None:
+        """Return why this artifact may not serve production, or ``None``.
+
+        Requires both the hand-set ``validated_production`` label and stored
+        metrics that pass the pre-registered coverage gate.
+        """
+        if self._meta.validation_status != "validated_production":
+            return (
+                f"artifact status is {self._meta.validation_status!r}, "
+                "not 'validated_production'"
+            )
+        metrics = self._loaded.metrics
+        return coverage_gate_failure(metrics.empirical_coverage, metrics.sample_count)
 
     @property
     def requires_operational_features(self) -> bool:
