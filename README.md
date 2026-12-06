@@ -53,7 +53,11 @@ Every model candidate is judged against gates that are written down **before** i
 | Q99 calibration error | ≤ 0.03 | 0.032 | **Fail** |
 | Quantile crossings | 0 | 0 | Pass |
 
-Ninety-six hourly observations is a small sample for tail quantiles — the [tail sample diagnostic](docs/TAIL_SAMPLE_DIAGNOSTIC.md) documents what this window can and cannot resolve. The gates were applied exactly as predeclared: the thresholds were fixed before the evaluation window was opened and were not relaxed after the failure. Until a candidate passes every gate, the prediction, scenario, and validated-backtest endpoints return an explicit `503`. A v1.5 candidate (per-quantile recalibration) has been evaluated. Its record is under review in pull request #23 and is not on main. Its [preregistration](docs/PREREGISTRATION_ERCOT_v1_5.md) was committed on 2026-11-05, after the evaluation window closed on 2026-11-01, so it is a retrospective freeze, not a prospective one.
+Ninety-six hourly observations is a small sample for tail quantiles — the [tail sample diagnostic](docs/TAIL_SAMPLE_DIAGNOSTIC.md) documents what this window can and cannot resolve. The gates were applied exactly as predeclared: the thresholds were fixed before the evaluation window was opened and were not relaxed after the failure. Until a candidate passes every gate, the validated-backtest endpoint, and the prediction and scenario endpoints in production, return an explicit `503`. A v1.5 candidate (per-quantile recalibration) has been evaluated. Its record is under review in pull request #23 and is not on main. Its [preregistration](docs/PREREGISTRATION_ERCOT_v1_5.md) was committed on 2026-11-05, after the evaluation window closed on 2026-11-01, so it is a retrospective freeze, not a prospective one.
+
+**Statistical power of the gate.** The coverage gate is strict for a 96-hour window. Assuming independent hours, a perfectly calibrated model would pass all four ±0.03 coverage gates in only about 26% of simulated windows (about 23% if the four quantiles are treated as independent; [`scripts/gate_power_simulation.py`](scripts/gate_power_simulation.py)). Hourly load errors are autocorrelated, which lowers this further (about 15% with a latent AR(1) correlation of 0.5 and about 6% at 0.8; these correlation values are illustrative, not estimated). So the v1.4 rejection is weak evidence that the candidate is miscalibrated; it mainly shows that calibration was not demonstrated. The rejection stands as recorded. A possible plan for v1.5, not yet adopted or run: preregister a longer evaluation window, or replace the fixed ±0.03 band with a per-quantile binomial test (with a stated allowance for serial dependence) whose pass rate for a calibrated model is known in advance.
+
+**Baseline scope.** Pinball skill (+0.76 to +0.84) is measured only against a frozen month×hour seasonal baseline. The candidate predicts a one-hour change from the latest observed load, so a persistence (last-hour) baseline is the more demanding comparison, and it has not been reported yet. The hourly load for the v1.4 evaluation window is not committed to this repository, so it cannot be computed from repository data alone; this is a known gap.
 
 ## Historical Lab — the part anyone can run today
 
@@ -66,7 +70,7 @@ Ninety-six hourly observations is a small sample for tail quantiles — the [tai
 | 0% reduction | 21 | 66,683 MWh | 6.393% |
 | 5% reduction | 7 | 4,458 MWh | 6.393% |
 
-The minimum uniform reduction is a property of the recorded peak (85,464 MW) against the assumed capacity, so it is identical in both rows by definition.
+All figures in this table (21 h, 66,683 MWh, 7 h, 4,458 MWh) come from the 72 summer-2023 hours only, not from all 216 hours. The minimum uniform reduction is a property of the recorded peak (85,464 MW) against the assumed capacity, so it is identical in both rows by definition.
 
 [Open the working lab](https://gert-d.vercel.app/history) ·
 [Review it in 10 minutes](https://gert-d.vercel.app/review) ·
@@ -110,7 +114,7 @@ The Historical Lab, running on the bundled 216-hour dataset — assumptions on t
 - **Official operating context:** the backend can retrieve current ERCOT load and adequacy data with server-side ERCOT credentials.
 - **Weather context:** live weather is retrieved from external public sources with timestamps and provenance.
 - **Probabilistic model:** the latest `ercot-delta-quantile-v1.4` candidate is **rejected for production**. It demonstrated positive pinball skill at every reported quantile, but missed the predeclared ±3 percentage-point calibration tolerance at Q90, Q95, and Q99 on the frozen 96-hour evaluation window.
-- **Production behavior:** prediction, scenario, and validated-backtest endpoints return an explicit `503` until a `validated_production` artifact is active.
+- **Production behavior:** an artifact counts as production-validated only if its metadata is labelled `validated_production` **and** its stored `metrics.json` passes the coverage gate (absolute error ≤ 0.03 at P50/P90/P95/P99), re-checked when the server serves a request; the label alone is not enough. `GET /backtest` applies this check in every `APP_ENV`. `POST /predict` and `POST /scenario` apply it only when `APP_ENV=production`; in `development` and `test` they also serve unvalidated artifacts and the stub. A refused request returns `503` with the reason.
 - **Evidence:** sanitized candidate results remain public through `GET /model/evidence` and the Evidence page.
 - **Presentation mode:** `?demo=1` is an explicit simulated mode for interface demonstrations. Live mode never falls back to simulated predictions after an error.
 
@@ -248,7 +252,8 @@ CI repeats the tests, typecheck, dependency audits, production build, container 
 - `GET /status` — public capability state without configuration or secrets.
 - `GET /model/evidence` — versioned sanitized candidate evaluation.
 - `GET /load/current?region=ERCOT_SYSTEM` — current operating context.
-- `POST /predict` — probabilistic inference; gated in production without a validated artifact.
+- `POST /predict` — probabilistic inference; returns `503` when `APP_ENV=production` and no artifact passes the label-and-metrics gate.
+- `GET /backtest` — validated backtest; returns `503` in every environment unless the artifact passes the label-and-metrics gate.
 
 ## Citation
 
@@ -256,7 +261,7 @@ Grid Extreme Risk Toolkit (GERT).
 
 - Software concept DOI: [10.5281/zenodo.23982226](https://doi.org/10.5281/zenodo.23982226) (v1.2.0, published 2026-11-05).
 - Dataset DOI: [10.5281/zenodo.22975251](https://doi.org/10.5281/zenodo.22975251) (v1, published 2026-09-26).
-- Automated tests passing on 2026-11-17: 142 backend and 51 frontend.
+- Automated tests passing on 2026-12-05: 147 backend and 83 frontend.
 
 ## License
 

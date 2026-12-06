@@ -65,16 +65,34 @@ def _model_validation_status() -> str:
     if not isinstance(model_service, RealModelAdapter):
         return "demonstration_stub"
     status = model_service.validation_status
+    if status == "validated_production" and model_service.production_gate_failure():
+        # The label is not backed by stored metrics that pass the gate.
+        return "provisional_candidate"
     if status in {"validated_production", "provisional_candidate", "rejected_candidate"}:
         return status
     return "provisional_candidate"
 
 
+def _production_gate_failure() -> str | None:
+    """Single serving gate: label AND stored metrics must pass.
+
+    Returns a human-readable refusal reason, or ``None`` when the active
+    model is a RealModelAdapter labelled ``validated_production`` whose stored
+    metrics pass the pre-registered coverage gate (abs error <= 0.03 at
+    Q50/Q90/Q95/Q99).
+    """
+    if not isinstance(model_service, RealModelAdapter):
+        return "active model is a demonstration stub"
+    return model_service.production_gate_failure()
+
+
 def _validated_production_model() -> bool:
-    return (
-        isinstance(model_service, RealModelAdapter)
-        and model_service.validation_status == "validated_production"
-    )
+    return _production_gate_failure() is None
+
+
+def _gate_detail(message: str) -> str:
+    reason = _production_gate_failure()
+    return f"{message} Reason: {reason}." if reason else message
 
 
 async def _operational_model_context(
@@ -240,7 +258,9 @@ async def predict_risk(req: PredictRequest, request: Request, db: Session = Depe
     if config.is_production and not _validated_production_model():
         raise HTTPException(
             status_code=503,
-            detail="Validated probabilistic model is not yet available in production.",
+            detail=_gate_detail(
+                "Validated probabilistic model is not yet available in production."
+            ),
         )
     try:
         # Validate inputs
@@ -413,7 +433,7 @@ async def run_scenario(req: ScenarioRequest, request: Request):
     if config.is_production and not _validated_production_model():
         raise HTTPException(
             status_code=503,
-            detail="Scenario analysis requires a validated production model.",
+            detail=_gate_detail("Scenario analysis requires a validated production model."),
         )
     try:
         operational_features, _ = await _operational_model_context(req.baseline_request)
@@ -522,7 +542,9 @@ async def run_backtest(request: Request):
     if not _validated_production_model():
         raise HTTPException(
             status_code=503,
-            detail="Validated backtest unavailable until a production-validated artifact is active",
+            detail=_gate_detail(
+                "Validated backtest unavailable until a production-validated artifact is active."
+            ),
         )
     sample_path = model_service.get_artifact_file("backtest_sample.json")
     report_path = model_service.get_artifact_file("evaluation_report.json")
