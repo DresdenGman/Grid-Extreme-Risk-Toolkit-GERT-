@@ -58,6 +58,11 @@ All notable changes to this project are documented here. The format follows
   2026-11-18; the lockfile already resolved picomatch 4.0.7.
 - Credential tests no longer depend on ERCOT credentials set in the
   environment.
+- Survey notes in the README, ROADMAP, and `docs/FEEDBACK.md` are labeled
+  author-reported instead of organizer-reported, since the author organized
+  and ran both sessions.
+- The About page marks the v1.5 "frozen before the evaluation window"
+  sentence as the original, unverified claim.
 
 ## [1.2.0] - 2026-11-05
 
