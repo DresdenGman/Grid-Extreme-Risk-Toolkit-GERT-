@@ -1,7 +1,8 @@
 # Historical Lab pilot feedback
 
-**Organizer-reported, unverified.** The participation total (115+) and the
-analyzed-response total (57) below come from the session organizer. This
+**Reported by the author, who organized and ran both sessions; unverified.**
+The participation total (115+) and the analyzed-response total (57) below
+come from the author's own records. This
 repository stores only
 [`data/feedback/summary.json`](../data/feedback/summary.json) and
 [`analyze_feedback.py`](../data/feedback/analyze_feedback.py). It does not
@@ -99,7 +100,7 @@ And, on the main weakness:
 - This is a post-event follow-up survey, not an on-site instrument:
   respondents are the half of participants who chose to answer, which
   likely tilts results positive.
-- Participation counts (115+) come from the session organizer's records;
+- Participation counts (115+) come from the author's own records as organizer;
   the survey's session split (47.4% / 45.6% / 7.0%) is the respondents'
   self-report.
 - Task outcomes are self-reported, not measured from checker logs.

@@ -33,7 +33,7 @@ def test_readme_hero_matches_the_community_ledger():
     assert "0 independent retests" in hero
     assert "4 organizer-forwarded reports" in hero
     assert "2 hands-on core completions" in hero
-    assert "organizer-reported, unverified" in hero
+    assert "author-reported, unverified" in hero
     assert "10.5281/zenodo.23982226" in README
     assert "10.5281/zenodo.22975251" in README
     assert "+75.8%" not in README

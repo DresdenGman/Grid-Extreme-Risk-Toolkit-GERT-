@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | recorded ERCOT hours in the public Historical Lab — every number in the lab tables below can be recomputed from them | `ercot-delta-quantile-v1.4` scored pinball skill **+0.76 to +0.84** and was **rejected** for missing its calibration gates | Community ledger, updated September 25, 2026: 4 organizer-forwarded reports, 2 hands-on core completions, 1 script-assisted walkthrough, 2 feedback-linked changes. Those reports do not establish adoption or learning effectiveness | Software concept DOI [10.5281/zenodo.23982226](https://doi.org/10.5281/zenodo.23982226) (v1.2.0, published 2026-11-05). Dataset DOI [10.5281/zenodo.22975251](https://doi.org/10.5281/zenodo.22975251) (v1, published 2026-09-26) |
 
-The counted public record is the [Community evidence](https://gert-d.vercel.app/community) page. Survey notes in [docs/FEEDBACK.md](docs/FEEDBACK.md) are organizer-reported, unverified.
+The counted public record is the [Community evidence](https://gert-d.vercel.app/community) page. Survey notes in [docs/FEEDBACK.md](docs/FEEDBACK.md) are author-reported, unverified.
 
 ## Start here
 
@@ -77,18 +77,18 @@ All figures in this table (21 h, 66,683 MWh, 7 h, 4,458 MWh) come from the 72 su
 [Reproduce the calculations](docs/HISTORICAL_LAB.md) ·
 [Run a 20-minute workshop](docs/WORKSHOP.md) ·
 [Community evidence](https://gert-d.vercel.app/community) ·
-[Organizer-reported survey notes](docs/FEEDBACK.md)
+[Author-reported survey notes](docs/FEEDBACK.md)
 
 Select a case, set an assumed capacity and a uniform load reduction, compare outcomes, then export the hourly CSV and a JSON report with sources, assumptions, and checksums. This is deterministic historical analysis: capacity and interventions are counterfactual assumptions, and the calculated gap energy is not a probabilistic forecast, expected unserved energy, or realized savings. Reviewers can use the Historical Lab without credentials or a model server.
 
-## Organizer-reported survey notes
+## Author-reported survey notes
 
-The chart and quotation below are organizer-reported, unverified. Raw responses are not in this repository. The public count of trials is the Community evidence page, not this chart.
+The chart and quotation below come from the author's own summary of the two sessions the author ran; they are unverified. Raw responses are not in this repository. The public count of trials is the Community evidence page, not this chart.
 
-![Mean participant ratings from the organizer-reported summary: overall 4.33, engaging 4.23, instructions 4.11, checker ease 3.89 of 5](docs/assets/feedback-chart.png)
+![Mean participant ratings from the author-reported summary: overall 4.33, engaging 4.23, instructions 4.11, checker ease 3.89 of 5](docs/assets/feedback-chart.png)
 
 > "The checker tool's validation logic felt like a black box; it was hard to deduce why an hour with 94% peak demand was graded incorrect."
-> — quoted with consent in the organizer-reported summary ([full note](docs/FEEDBACK.md))
+> — quoted with consent in the author-reported summary ([full note](docs/FEEDBACK.md))
 
 That criticism was acted on in the open: the checker now explains every rejection field by field — expected value, submitted value, difference, and the likely cause — and the lab page works a real example end to end before asking anyone to trust it.
 
