@@ -1,0 +1,24 @@
+{
+  "version": "2.0",
+  "frozen_on": "2026-12-12",
+  "status": "Written before the observatory ledger held any forecast. The first observatory cycle writes this file's SHA-256 into the ledger as a gate_spec record, so its precedence over every scored forecast is part of the hash chain.",
+  "relationship_to_v1": "The v1 contract (docs/PRODUCT_RELEASE_ACCEPTANCE.md) and its decisions are unchanged: v1.4 stays rejected and v1.5 stays evidence-only. Spec 2.0 governs only forecasts written to the observatory ledger.",
+  "alpha": 0.05,
+  "block_hours": 12,
+  "minimum_blocks": 30,
+  "coverage_tolerance": {
+    "0.5": 0.05,
+    "0.9": 0.03,
+    "0.95": 0.02,
+    "0.99": 0.01
+  },
+  "tolerance_rationale": "Tolerances scale with the tail: an absolute 0.03 band means a 1% target may be missed 4% of the time, which is not a P99. The q99 band is therefore 0.01.",
+  "gated_buckets": ["6-24h", "24-48h"],
+  "skill_reference": {
+    "issuer": "gert-baseline",
+    "model_id": "official-plus-static-residual-v1"
+  },
+  "observation_policy": "first",
+  "decision_rule": "A candidate is promoted when every gated quantile in every gated bucket has status 'pass' and the skill gate passes in every gated bucket. It is demoted the first time any of these reaches 'fail'. Statuses are recomputed after every observation; confidence sequences make that continuous monitoring valid.",
+  "amendments": "Any change is a new spec version with a new hash written to the ledger. It applies only to forecasts written after that ledger record."
+}

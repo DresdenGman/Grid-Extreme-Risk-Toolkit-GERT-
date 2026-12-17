@@ -12,6 +12,7 @@ import pytest
 from observatory.aci import QuantileTracker
 from observatory.evt import TailModel
 from observatory.ledger import Forecast, Ledger, LedgerError, Observation
+from observatory.scenarios import estimate_rho, inverse_cdf, sample_trajectories
 from observatory.scoring import energy_score, horizon_bucket, join, pinball, summarize
 from observatory.sequential import betting_cs, coverage_gate, skill_gate
 from observatory.snapshot import SnapshotIntegrityError, SnapshotStore
@@ -180,3 +181,13 @@ def test_tail_model_extrapolates_monotonically():
     assert q999 > q99
     assert q99 == pytest.approx(1000 * np.log(100), rel=0.1)
     assert tail.return_level(1000) == pytest.approx(q999)
+
+
+def test_trajectories_keep_marginals_and_correlation():
+    q = {0.5: 100.0, 0.9: 120.0, 0.95: 126.0, 0.99: 140.0}
+    paths = sample_trajectories([q] * 48, n_paths=20000, rho=0.8, seed=1)
+    assert np.quantile(paths[:, 10], 0.9) == pytest.approx(120.0, abs=1.5)
+    assert np.median(paths[:, 10]) == pytest.approx(100.0, abs=1.0)
+    assert np.corrcoef(paths[:, 10], paths[:, 11])[0, 1] > 0.6
+    assert inverse_cdf(q, np.array([0.995]))[0] > 140.0
+    assert estimate_rho(np.cumsum(np.random.default_rng(0).normal(size=500))) > 0.8

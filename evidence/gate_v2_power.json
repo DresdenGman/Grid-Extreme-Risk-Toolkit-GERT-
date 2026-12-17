@@ -1,0 +1,119 @@
+{
+ "spec_version": "2.0",
+ "spec_sha256": "b8b6d8b8e3deb31f0b0c519e89923dbde707d75edcba1aa194080e76a05a3531",
+ "assumption": "independent hours",
+ "results": [
+  {
+   "tau": 0.5,
+   "tolerance": 0.05,
+   "true_coverage": 0.5,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 200,
+    "fail": 0,
+    "undecided": 0
+   },
+   "median_days_to_pass": 98.0,
+   "scenario": "calibrated"
+  },
+  {
+   "tau": 0.5,
+   "tolerance": 0.05,
+   "true_coverage": 0.4,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 0,
+    "fail": 200,
+    "undecided": 0
+   },
+   "median_days_to_pass": null,
+   "scenario": "off by 2x tolerance"
+  },
+  {
+   "tau": 0.9,
+   "tolerance": 0.03,
+   "true_coverage": 0.9,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 200,
+    "fail": 0,
+    "undecided": 0
+   },
+   "median_days_to_pass": 147.0,
+   "scenario": "calibrated"
+  },
+  {
+   "tau": 0.9,
+   "tolerance": 0.03,
+   "true_coverage": 0.8400000000000001,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 0,
+    "fail": 200,
+    "undecided": 0
+   },
+   "median_days_to_pass": null,
+   "scenario": "off by 2x tolerance"
+  },
+  {
+   "tau": 0.95,
+   "tolerance": 0.02,
+   "true_coverage": 0.95,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 200,
+    "fail": 0,
+    "undecided": 0
+   },
+   "median_days_to_pass": 217.0,
+   "scenario": "calibrated"
+  },
+  {
+   "tau": 0.95,
+   "tolerance": 0.02,
+   "true_coverage": 0.9099999999999999,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 0,
+    "fail": 200,
+    "undecided": 0
+   },
+   "median_days_to_pass": null,
+   "scenario": "off by 2x tolerance"
+  },
+  {
+   "tau": 0.99,
+   "tolerance": 0.01,
+   "true_coverage": 0.99,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 200,
+    "fail": 0,
+    "undecided": 0
+   },
+   "median_days_to_pass": 357.0,
+   "scenario": "calibrated"
+  },
+  {
+   "tau": 0.99,
+   "tolerance": 0.01,
+   "true_coverage": 0.97,
+   "block_hours": 12,
+   "trials": 200,
+   "outcomes": {
+    "pass": 0,
+    "fail": 200,
+    "undecided": 0
+   },
+   "median_days_to_pass": null,
+   "scenario": "off by 2x tolerance"
+  }
+ ]
+}
