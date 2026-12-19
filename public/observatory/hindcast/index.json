@@ -1,0 +1,60 @@
+{
+ "cases": [
+  {
+   "case_id": "winter-storm-2021",
+   "title": "Winter Storm Uri, February 2021",
+   "sample": "out_of_sample",
+   "summary": {
+    "hours": 120,
+    "peak_actual_mw": 69215.0,
+    "peak_official_mw": 76783.0,
+    "hours_actual_above_official": 25,
+    "hours_actual_above_gert_q99": 1,
+    "max_shortfall_vs_official_mw": 3428.0
+   },
+   "error": null
+  },
+  {
+   "case_id": "winter-storm-2024",
+   "title": "January 2024 cold snap",
+   "sample": "in_sample",
+   "summary": {
+    "hours": 96,
+    "peak_actual_mw": 78155.0,
+    "peak_official_mw": 87055.0,
+    "hours_actual_above_official": 41,
+    "hours_actual_above_gert_q99": 4,
+    "max_shortfall_vs_official_mw": 6598.0
+   },
+   "error": null
+  },
+  {
+   "case_id": "summer-2023",
+   "title": "August 2023 heat",
+   "sample": "in_sample",
+   "summary": {
+    "hours": 72,
+    "peak_actual_mw": 85432.0,
+    "peak_official_mw": 86621.0,
+    "hours_actual_above_official": 29,
+    "hours_actual_above_gert_q99": 1,
+    "max_shortfall_vs_official_mw": 2625.0
+   },
+   "error": null
+  },
+  {
+   "case_id": "spring-2023",
+   "title": "April 2023 shoulder season",
+   "sample": "in_sample",
+   "summary": {
+    "hours": 72,
+    "peak_actual_mw": 48861.0,
+    "peak_official_mw": 47463.0,
+    "hours_actual_above_official": 53,
+    "hours_actual_above_gert_q99": 0,
+    "max_shortfall_vs_official_mw": 2098.0
+   },
+   "error": null
+  }
+ ]
+}
