@@ -1,0 +1,270 @@
+"""Sources, adequacy, arena, bulletin, and the full cycle with a fake fetcher."""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pytest
+
+from observatory import adequacy, arena, bulletin, run
+from observatory.ledger import Forecast, Ledger
+from observatory.scoring import join
+from observatory.sources import eia930, ercot_mis, open_meteo
+from observatory.timeutil import iso
+from observatory.train import baseline_statistics
+from observatory.uncertainty import MODEL_ID, FeatureRow, UncertaintyLayer
+
+T0 = datetime(2026, 12, 12, 0, tzinfo=timezone.utc)
+CENTRAL = ZoneInfo("America/Chicago")
+
+
+# -- helpers ---------------------------------------------------------------
+def ercot_day_hour(target: datetime) -> tuple[str, int]:
+    local_end = target.astimezone(CENTRAL)
+    if local_end.hour == 0:
+        day = local_end - timedelta(days=1)
+        return day.strftime("%m/%d/%Y"), 24
+    return local_end.strftime("%m/%d/%Y"), local_end.hour
+
+
+def zipped(text: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("report.csv", text)
+    return buffer.getvalue()
+
+
+def load_shape(t: datetime) -> float:
+    return 50000 + 6000 * np.sin(2 * np.pi * (t.hour - 8) / 24)
+
+
+def forecast_csv(start: datetime, hours: int) -> str:
+    lines = ["DeliveryDate,HourEnding,SystemTotal,DSTFlag"]
+    for h in range(1, hours + 1):
+        t = start + timedelta(hours=h)
+        day, he = ercot_day_hour(t)
+        lines.append(f"{day},{he}:00,{load_shape(t):.1f},N")
+    return "\n".join(lines) + "\n"
+
+
+def actual_csv(start: datetime, end: datetime) -> str:
+    lines = ["OperDay,HourEnding,TOTAL,DSTFlag"]
+    t = start
+    while t <= end:
+        day, he = ercot_day_hour(t)
+        lines.append(f"{day},{he:02d}:00,{load_shape(t) + 900:.2f},N")
+        t += timedelta(hours=1)
+    return "\n".join(lines) + "\n"
+
+
+def adequacy_csv(start: datetime, hours: int, capacity: float = 60000.0) -> str:
+    lines = ["DeliveryDate,HourEnding,AvailCapGen,AvailCapReserve,RepeatedHourFlag"]
+    for h in range(1, hours + 1):
+        t = start + timedelta(hours=h)
+        day, he = ercot_day_hour(t)
+        lines.append(f"{day},{he:02d}:00,{capacity},{capacity - load_shape(t):.1f},N")
+    return "\n".join(lines) + "\n"
+
+
+def renewables_csv(start: datetime, hours: int, column: str) -> str:
+    lines = [f"DELIVERY_DATE,HOUR_ENDING,SYSTEM_WIDE_GEN,{column},DSTFlag"]
+    for h in range(1, hours + 1):
+        day, he = ercot_day_hour(start + timedelta(hours=h))
+        lines.append(f"{day},{he:02d},,8000,N")
+    return "\n".join(lines) + "\n"
+
+
+def ensemble_json(start: datetime, hours: int) -> bytes:
+    times = [(start + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(hours + 2)]
+    hourly = {"time": times, "temperature_2m": [5.0] * len(times)}
+    for m in range(1, 4):
+        hourly[f"temperature_2m_member{m:02d}"] = [5.0 + m] * len(times)
+    return json.dumps({"hourly": hourly}).encode()
+
+
+class FakeFetcher:
+    def __init__(self, now: datetime):
+        self.now = now
+
+    def _doc(self, report: int) -> ercot_mis.MISDocument:
+        return ercot_mis.MISDocument(f"{report}-{self.now:%H}", report, "x_csv", self.now.isoformat())
+
+    def ercot_latest(self, report):
+        text = {
+            ercot_mis.LOAD_FORECAST: forecast_csv(self.now, 170),
+            ercot_mis.SYSTEM_ADEQUACY: adequacy_csv(self.now, 170),
+            ercot_mis.WIND: renewables_csv(self.now, 170, "STWPF_SYSTEM_WIDE"),
+            ercot_mis.SOLAR: renewables_csv(self.now, 170, "STPPF_SYSTEM_WIDE"),
+        }[report]
+        return self._doc(report), zipped(text)
+
+    def ercot_recent(self, report, count):
+        return [(self._doc(report), zipped(actual_csv(self.now - timedelta(hours=40), self.now - timedelta(hours=1))))]
+
+    def ensemble(self):
+        return [
+            open_meteo.RawWeather(ensemble_json(self.now, 172), {"point": name})
+            for name, *_ in open_meteo.ERCOT_POINTS
+        ]
+
+
+def trained_layer(folder: Path) -> UncertaintyLayer:
+    rng = np.random.default_rng(0)
+    rows, actual = [], []
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for i in range(24 * 120):
+        t = start + timedelta(hours=i)
+        official = load_shape(t)
+        rows.append(FeatureRow(iso(t), 24.0, official, 10.0 + rng.normal()))
+        actual.append(official + rng.normal(300, 800))
+    layer = UncertaintyLayer().fit(rows, actual)
+    layer.metadata.update(baseline_statistics(rows, actual))
+    layer.metadata.update({"first_target": rows[0].target_time, "last_target": rows[-1].target_time, "residual_lag1_rho": 0.5})
+    layer.save(folder / "models" / MODEL_ID)
+    return layer
+
+
+# -- sources ---------------------------------------------------------------
+def test_ercot_hour_ending_conversion_handles_dst():
+    assert ercot_mis.hour_ending_to_utc("12/12/2026", "01:00") == datetime(2026, 12, 12, 7, tzinfo=timezone.utc)
+    assert ercot_mis.hour_ending_to_utc("12/12/2026", "24") == datetime(2026, 12, 13, 6, tzinfo=timezone.utc)
+    first = ercot_mis.hour_ending_to_utc("11/01/2026", "02", repeated=False)
+    second = ercot_mis.hour_ending_to_utc("11/01/2026", "02", repeated=True)
+    assert second - first == timedelta(hours=1)
+
+
+def test_ercot_parsers_roundtrip():
+    text = forecast_csv(T0, 5)
+    parsed = ercot_mis.parse_load_forecast(ercot_mis.csv_text(zipped(text)))
+    assert list(parsed) == [iso(T0 + timedelta(hours=h)) for h in range(1, 6)]
+    cap = ercot_mis.parse_system_adequacy(adequacy_csv(T0, 3))
+    assert cap[iso(T0 + timedelta(hours=1))].available_capacity_mw == 60000.0
+
+
+def test_eia_parser_keeps_demand_and_forecast():
+    page = json.dumps({"response": {"total": 3, "data": [
+        {"period": "2026-12-10T07", "respondent": "ERCO", "type": "D", "value": "49590"},
+        {"period": "2026-12-10T07", "respondent": "ERCO", "type": "DF", "value": "50100"},
+        {"period": "2026-12-10T08", "respondent": "ERCO", "type": "D", "value": None},
+    ]}}).encode()
+    series = eia930.parse_pages([page], "ERCO")
+    assert series.demand == {"2026-12-10T07:00:00Z": 49590.0}
+    assert series.day_ahead_forecast == {"2026-12-10T07:00:00Z": 50100.0}
+
+
+# -- adequacy --------------------------------------------------------------
+def test_adequacy_responds_to_capacity_and_cold():
+    q = {0.5: 70000.0, 0.9: 72000.0, 0.95: 73000.0, 0.99: 75000.0}
+    def run_with(cap, temp):
+        hours = [adequacy.HourInputs(f"h{i}", cap, q, 5000, 0, temp) for i in range(24)]
+        return adequacy.simulate(hours, n_paths=3000).window
+    roomy, tight, frozen = run_with(90000, 10), run_with(74000, 10), run_with(90000, -12)
+    assert roomy["p_any_shortfall"] < tight["p_any_shortfall"]
+    assert frozen["eue_mwh"] > roomy["eue_mwh"]
+    assert tight["p_any_below_eea_like_2500"] >= tight["p_any_shortfall"]
+
+
+# -- arena -----------------------------------------------------------------
+def submission(issued: datetime, targets: list[int], **override):
+    payload = {
+        "team": "lonestar-stats", "model_id": "qrf-v1", "region": "ERCOT_SYSTEM",
+        "issued_at": iso(issued),
+        "forecasts": [
+            {"target_time": iso(issued + timedelta(hours=h)), "quantiles": {"0.5": 50000, "0.9": 52000, "0.95": 53000, "0.99": 55000}}
+            for h in targets
+        ],
+    }
+    payload.update(override)
+    return payload
+
+
+def test_arena_validation():
+    assert arena.validate_submission(submission(T0, [1, 2]), T0) == []
+    errors = arena.validate_submission(submission(T0, [0, 200], team="Bad Team"), T0)
+    assert any("slug" in e for e in errors) and any("1-168" in e for e in errors)
+    crossing = submission(T0, [3])
+    crossing["forecasts"][0]["quantiles"]["0.99"] = 1
+    assert any("cross" in e for e in arena.validate_submission(crossing, T0))
+
+
+def test_arena_ingest_refuses_hours_already_started(tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / "a.json").write_text(json.dumps(submission(T0, [1, 2, 10])))
+    ledger = Ledger(tmp_path / "ledger")
+    now = T0 + timedelta(hours=2)
+    [report] = arena.ingest(inbox, ledger, tmp_path / "state.json", now)
+    assert report.accepted == 1 and len(report.refused) == 2
+    assert arena.ingest(inbox, ledger, tmp_path / "state.json", now) == []  # idempotent
+    assert ledger.forecasts()[0]["issuer"] == "arena:lonestar-stats"
+
+
+def test_leaderboard_ranks_on_common_support(tmp_path):
+    ledger = Ledger(tmp_path)
+    observed = {}
+    for h in range(1, 31):
+        target = T0 + timedelta(hours=24 + h)
+        observed[iso(target)] = 50000.0
+        for issuer, width in (("sharp", 500), ("vague", 5000)):
+            ledger.append_forecast(Forecast(issuer, "m", "ERCOT_SYSTEM", T0, target,
+                {0.5: 50000, 0.9: 50000 + width, 0.95: 50000 + 1.2 * width, 0.99: 50000 + 1.5 * width}), written_at=T0)
+    board = arena.leaderboard(join(ledger.forecasts(), observed), "24-48h")
+    assert [e["issuer"] for e in board] == ["sharp", "vague"]
+
+
+# -- bulletin --------------------------------------------------------------
+def test_bulletin_and_feed(tmp_path):
+    adequacy_payload = {"window": {"p_any_below_eea_like_2500": 0.07, "p_any_shortfall": 0.004, "tightest_hour": iso(T0)},
+                        "hours": [{"target_time": iso(T0), "margin_p50_mw": 9000, "margin_p01_mw": 1200}]}
+    forecast_payload = {"hours": [{"target_time": iso(T0), "official_mw": 70000, "gert_q99": 74000}]}
+    note = bulletin.compose(adequacy_payload, forecast_payload, "undecided", T0)
+    assert note["level"] == "WATCH"
+    bulletin.write(note, tmp_path)
+    bulletin.write(note, tmp_path)
+    assert len(json.loads((tmp_path / "bulletin-history.json").read_text())) == 1
+    assert "<rss" in (tmp_path / "feed.xml").read_text()
+
+
+# -- full cycle ------------------------------------------------------------
+def test_cycle_end_to_end(tmp_path):
+    data, public = tmp_path / "data", tmp_path / "public"
+    trained_layer(data)
+    first = run.cycle(data, public, FakeFetcher(T0), now=T0, arena_inbox=tmp_path / "none")
+    assert first["this_cycle"]["forecasts_written"] > 0
+    assert first["ledger"]["records_by_kind"]["gate_spec"] == 1
+    issuers = {(r["issuer"], r["model_id"]) for r in Ledger(data / "ledger").forecasts()}
+    assert run.OFFICIAL in issuers and run.GERT in issuers and run.STATIC in issuers
+    for name in ("status.json", "forecast.json", "adequacy.json", "scores.json", "gates.json", "leaderboard.json", "bulletin.json", "feed.xml"):
+        assert (public / name).exists(), name
+
+    later = T0 + timedelta(hours=30)
+    second = run.cycle(data, public, FakeFetcher(later), now=later, arena_inbox=tmp_path / "none")
+    assert second["this_cycle"]["observations_written"] > 0
+    assert second["this_cycle"]["tracker_updates"] > 0
+    scores = json.loads((public / "scores.json").read_text())["rows"]
+    assert any(r["issuer"] == "gert" and r["n"] > 0 for r in scores)
+    gate = json.loads((public / "gates.json").read_text())["results"][0]
+    assert gate["overall"] == "undecided"  # one day of data decides nothing
+    assert second["snapshot_integrity_errors"] == []
+    assert run.main(["verify", "--data", str(data)]) == 0
+
+
+def test_late_scheduled_run_issues_once_per_slot(tmp_path):
+    data, public = tmp_path / "data", tmp_path / "public"
+    trained_layer(data)
+    late = T0 + timedelta(hours=1, minutes=35)  # the 00:00 slot, running late
+    first = run.cycle(data, public, FakeFetcher(late), now=late, arena_inbox=tmp_path / "none")
+    assert first["this_cycle"]["forecasts_written"] > 0
+    records = Ledger(data / "ledger").forecasts()
+    assert all(r["issued_at"] == iso(T0 + timedelta(hours=1)) for r in records)
+    assert all(r["target_time"] > r["written_at"] for r in records)
+    again = T0 + timedelta(hours=3)
+    second = run.cycle(data, public, FakeFetcher(again), now=again, arena_inbox=tmp_path / "none")
+    assert second["this_cycle"]["forecasts_written"] == 0
+    assert run.issue_slot(T0 + timedelta(hours=7)) == T0 + timedelta(hours=6)

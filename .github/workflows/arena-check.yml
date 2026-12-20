@@ -1,0 +1,26 @@
+name: Arena check
+
+on:
+  pull_request:
+    paths:
+      - "arena/inbox/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Validate changed submissions
+        run: |
+          FILES=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD" -- 'arena/inbox/*.json')
+          if [ -z "$FILES" ]; then echo "no submissions changed"; exit 0; fi
+          python -m observatory.arena $FILES

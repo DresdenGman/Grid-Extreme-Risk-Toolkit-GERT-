@@ -1,0 +1,242 @@
+"""The arena: anyone can put forecasts in the same ledger, under the same gates.
+
+GERT's open problem was independent replication.  The arena turns it around:
+instead of waiting for others to re-run GERT, others *compete* against it,
+and the referee (ledger + gates) is the same for everyone.
+
+A submission is a JSON file placed in ``arena/inbox/`` through a pull
+request::
+
+    {
+      "team": "lonestar-stats",
+      "model_id": "qrf-v1",
+      "region": "ERCOT_SYSTEM",
+      "issued_at": "2026-12-12T12:00:00Z",
+      "description": "Quantile random forest on ERCOT's 7-day forecast",
+      "forecasts": [
+        {"target_time": "2026-12-13T18:00:00Z",
+         "quantiles": {"0.5": 52100, "0.9": 54800, "0.95": 55600, "0.99": 57400}}
+      ]
+    }
+
+The scheduled cycle ingests new files.  Each forecast is written with
+``written_at`` = ingestion time, so a target hour that has already started
+by then is refused -- merging late can only cost a team hours, never let it
+peek.  Rules (also enforced by the PR check):
+
+* ``team`` and ``model_id``: lowercase slug, 3-40 chars;
+* quantiles must include 0.5, 0.9, 0.95 and 0.99 and must not cross;
+* targets within 168 hours after ``issued_at``; at most 400 per file.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+from observatory.ledger import Forecast, Ledger
+from observatory.scoring import quantile_score
+from observatory.timeutil import parse_utc
+
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")
+REQUIRED_LEVELS = ("0.5", "0.9", "0.95", "0.99")
+REGIONS = ("ERCOT_SYSTEM",)
+MAX_TARGETS = 400
+MAX_HORIZON_H = 168
+
+
+@dataclass
+class IngestReport:
+    file: str
+    sha256: str
+    accepted: int
+    refused: list[str]
+
+
+def validate_submission(payload: Mapping[str, Any], now: datetime | None = None) -> list[str]:
+    errors: list[str] = []
+    for field in ("team", "model_id"):
+        if not SLUG.match(str(payload.get(field, ""))):
+            errors.append(f"{field} must be a lowercase slug of 3-40 characters")
+    if payload.get("region") not in REGIONS:
+        errors.append(f"region must be one of {REGIONS}")
+    try:
+        issued = parse_utc(payload["issued_at"])
+    except (KeyError, ValueError, TypeError):
+        return errors + ["issued_at must be an ISO-8601 UTC timestamp"]
+    if now is not None and issued > now + timedelta(minutes=5):
+        errors.append("issued_at is in the future")
+    forecasts = payload.get("forecasts")
+    if not isinstance(forecasts, list) or not forecasts:
+        return errors + ["forecasts must be a non-empty list"]
+    if len(forecasts) > MAX_TARGETS:
+        errors.append(f"at most {MAX_TARGETS} forecasts per file")
+    seen: set[str] = set()
+    for index, item in enumerate(forecasts):
+        where = f"forecasts[{index}]"
+        try:
+            target = parse_utc(item["target_time"])
+        except (KeyError, ValueError, TypeError):
+            errors.append(f"{where}: bad target_time")
+            continue
+        if target.minute or target.second:
+            errors.append(f"{where}: target_time must be on the hour")
+        horizon = (target - issued).total_seconds() / 3600
+        if not 0 < horizon <= MAX_HORIZON_H:
+            errors.append(f"{where}: target must be 1-{MAX_HORIZON_H} h after issued_at")
+        if item["target_time"] in seen:
+            errors.append(f"{where}: duplicate target_time")
+        seen.add(item["target_time"])
+        quantiles = item.get("quantiles") or {}
+        missing = [level for level in REQUIRED_LEVELS if level not in quantiles]
+        if missing:
+            errors.append(f"{where}: missing quantiles {missing}")
+            continue
+        try:
+            levels = sorted((float(k), float(v)) for k, v in quantiles.items())
+        except (TypeError, ValueError):
+            errors.append(f"{where}: quantiles must be numeric")
+            continue
+        if any(not 0 < k < 1 for k, _ in levels) or any(not math.isfinite(v) for _, v in levels):
+            errors.append(f"{where}: levels must be in (0,1) and values finite")
+        values = [v for _, v in levels]
+        if any(b < a for a, b in zip(values, values[1:])):
+            errors.append(f"{where}: quantiles cross")
+    return errors
+
+
+def ingest(inbox: Path, ledger: Ledger, state_path: Path, now: datetime) -> list[IngestReport]:
+    state = json.loads(state_path.read_text()) if state_path.exists() else {"ingested": []}
+    done = set(state["ingested"])
+    reports: list[IngestReport] = []
+    for path in sorted(inbox.glob("*.json")) if inbox.exists() else []:
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest in done:
+            continue
+        payload = json.loads(raw)
+        errors = validate_submission(payload, now)
+        report = IngestReport(file=path.name, sha256=digest, accepted=0, refused=list(errors))
+        if not errors:
+            issued = parse_utc(payload["issued_at"])
+            accepted: list[Forecast] = []
+            for item in payload["forecasts"]:
+                target = parse_utc(item["target_time"])
+                if target <= now:
+                    report.refused.append(f"{item['target_time']}: target already started at ingestion")
+                    continue
+                accepted.append(
+                    Forecast(
+                        issuer=f"arena:{payload['team']}",
+                        model_id=payload["model_id"],
+                        region=payload["region"],
+                        issued_at=min(issued, now),
+                        target_time=target,
+                        quantiles={float(k): float(v) for k, v in item["quantiles"].items()},
+                        note=f"arena submission {digest[:12]}",
+                    )
+                )
+            ledger.append_forecasts(accepted, written_at=now)
+            report.accepted = len(accepted)
+        done.add(digest)
+        reports.append(report)
+    state["ingested"] = sorted(done)
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps(state, indent=2) + "\n")
+    return reports
+
+
+def leaderboard(rows: Sequence[Any], bucket: str, min_targets: int = 24) -> list[dict[str, Any]]:
+    """Rank every issuer by mean quantile score over the target hours that
+    *all* ranked issuers forecast (common support makes scores comparable)."""
+    per_model: dict[tuple[str, str], dict[str, dict[float, float]]] = {}
+    observed: dict[str, float] = {}
+    for r in rows:
+        if r.bucket != bucket:
+            continue
+        per_model.setdefault((r.issuer, r.model_id), {}).setdefault(r.target_time, {})[r.tau] = r.forecast
+        observed[r.target_time] = r.observed
+    required = {float(level) for level in REQUIRED_LEVELS}
+    full = {
+        key: {t: q for t, q in targets.items() if required <= set(q)}
+        for key, targets in per_model.items()
+    }
+    eligible = {k: v for k, v in full.items() if len(v) >= min_targets}
+    if not eligible:
+        return []
+    common = set.intersection(*(set(v) for v in eligible.values()))
+    board: list[dict[str, Any]] = []
+    for (issuer, model_id), targets in eligible.items():
+        scores = []
+        hits99 = []
+        for t in sorted(common):
+            q = targets[t]
+            levels = sorted(q)
+            scores.append(quantile_score(levels, [q[l] for l in levels], observed[t]))
+            top = max(levels)
+            hits99.append(observed[t] <= q[top])
+        board.append(
+            {
+                "issuer": issuer,
+                "model_id": model_id,
+                "common_targets": len(common),
+                "mean_quantile_score": round(sum(scores) / len(scores), 2) if scores else None,
+                "top_quantile_coverage": round(sum(hits99) / len(hits99), 4) if hits99 else None,
+            }
+        )
+    board.sort(key=lambda e: (e["mean_quantile_score"] is None, e["mean_quantile_score"]))
+    for rank, entry in enumerate(board, start=1):
+        entry["rank"] = rank
+    return board
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Validate submission files (used by the arena pull-request check)."""
+    import argparse
+    import sys
+
+    from observatory.timeutil import utc_now
+
+    parser = argparse.ArgumentParser(description="Validate GERT arena submissions")
+    parser.add_argument("files", nargs="+")
+    args = parser.parse_args(argv)
+    now = utc_now()
+    failed = 0
+    for name in args.files:
+        try:
+            payload = json.loads(Path(name).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"{name}: unreadable JSON ({exc})")
+            failed += 1
+            continue
+        errors = validate_submission(payload, now)
+        late = [
+            item["target_time"]
+            for item in payload.get("forecasts", [])
+            if isinstance(item, dict) and "target_time" in item and _safe_before(item["target_time"], now)
+        ]
+        if errors:
+            failed += 1
+            print(f"{name}: REJECTED")
+            for error in errors:
+                print(f"  - {error}")
+        else:
+            print(f"{name}: OK ({len(payload['forecasts'])} forecasts; {len(late)} already started and will be refused at ingestion)")
+    return 1 if failed else 0
+
+
+def _safe_before(value: str, now: datetime) -> bool:
+    try:
+        return parse_utc(value) <= now
+    except (TypeError, ValueError):
+        return False
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

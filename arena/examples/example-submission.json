@@ -1,0 +1,13 @@
+{
+  "team": "example-team",
+  "model_id": "official-plus-5pct",
+  "region": "ERCOT_SYSTEM",
+  "issued_at": "2026-12-12T06:00:00Z",
+  "description": "Illustration only: ERCOT's forecast plus fixed percentage margins.",
+  "forecasts": [
+    {
+      "target_time": "2026-12-13T18:00:00Z",
+      "quantiles": {"0.5": 52000, "0.9": 54600, "0.95": 55640, "0.99": 57200}
+    }
+  ]
+}

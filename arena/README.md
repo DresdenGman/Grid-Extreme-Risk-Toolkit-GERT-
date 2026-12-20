@@ -1,0 +1,39 @@
+# GERT Arena
+
+The arena puts anyone's forecasts into the same prospective ledger as GERT's
+own model, ERCOT's official forecast and three simple baselines, and judges
+them all with the same gates (`observatory/gate_spec.json`).
+
+## Submit
+
+1. Fork the repository and add one JSON file to `arena/inbox/`, named
+   `<team>-<issued_at>.json` (see `arena/examples/example-submission.json`).
+2. Open a pull request. The **Arena check** workflow validates the file.
+3. After merge, the next observatory cycle writes your forecasts to the
+   ledger. Each forecast is stamped with the ingestion time. Any target hour
+   that has already started by then is refused, so merging late can only cost
+   you hours. It can never let you see the answer.
+
+Rules:
+
+- `team` and `model_id` are lowercase slugs of 3–40 characters.
+- `region` is `ERCOT_SYSTEM` (hour-ending UTC labels, system load in MW).
+- Every forecast gives at least the quantiles `0.5`, `0.9`, `0.95` and `0.99`,
+  non-decreasing.
+- Targets are on the hour, 1–168 hours after `issued_at`. At most 400 targets
+  per file.
+- No personal data in any field.
+
+## How you are scored
+
+Scores are computed from the ledger alone (`observatory/scoring.py`):
+
+- The mean quantile score (pinball loss) on the target hours that every ranked
+  entrant forecast;
+- Coverage of each quantile, and the longest run of consecutive misses;
+- The anytime-valid coverage and skill gates in `observatory/gates.py`. These
+  are the same gates GERT's own model must pass.
+
+Observed load is ERCOT's NP6-345-CD actual system load, **as first
+published**. Later revisions are kept in the ledger but do not change past
+scores.
