@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, LayoutDashboard, CloudLightning, LineChart, History, BookOpen, ArrowUpRight, Code2, MessageSquareText } from 'lucide-react';
+import { Activity, LayoutDashboard, CloudLightning, LineChart, History, BookOpen, ArrowUpRight, Code2, MessageSquareText, Radio } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { ProductStatus } from '@/lib/types';
 
 const navItems = [
+  { name: 'Observatory', href: '/observatory', icon: Radio },
   { name: 'Historical Lab', href: '/history', icon: History },
   { name: 'Grid Notes', href: '/briefs/winter-load', icon: BookOpen },
   { name: 'Live Monitor', href: '/monitor', icon: LayoutDashboard },
@@ -87,7 +88,7 @@ export default function Sidebar() {
           return (
             <Link
               key={item.href}
-              href={presentationMode && !['/history', '/review', '/community', '/briefs/winter-load'].includes(item.href) ? `${item.href}?demo=1` : item.href}
+              href={presentationMode && !['/observatory', '/history', '/review', '/community', '/briefs/winter-load'].includes(item.href) ? `${item.href}?demo=1` : item.href}
               className={clsx(
                 "group flex items-center gap-3 border px-3 py-3 text-sm font-medium transition-all duration-200",
                 isActive

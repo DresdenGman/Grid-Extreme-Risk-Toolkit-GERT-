@@ -37,6 +37,12 @@ export const toolIndex: ToolGroup[] = [
         description:
           'Steps through a labeled educational reconstruction of a polar-vortex trace. The page states it is not an official historical record.',
       },
+      {
+        href: '/observatory',
+        name: 'Observatory',
+        description:
+          'Reads the prospective forecast ledger: ERCOT\'s seven-day forecast, GERT\'s calibrated tail on top of it, reserve-margin odds, gates judged by confidence sequences, the arena leaderboard and hindcast replays. Every gate stays undecided until enough hours are observed.',
+      },
     ],
   },
   {

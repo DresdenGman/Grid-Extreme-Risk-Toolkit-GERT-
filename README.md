@@ -19,6 +19,29 @@
 
 The counted public record is the [Community evidence](https://gert-d.vercel.app/community) page. Survey notes in [docs/FEEDBACK.md](docs/FEEDBACK.md) are author-reported, unverified.
 
+## New: the GERT Observatory
+
+GERT now runs as a **public referee** for ERCOT tail risk, not only as one candidate model.
+Every six hours a scheduled job records ERCOT's official seven-day forecast, GERT's
+calibrated tail on top of it, three simple baselines and any arena submissions in a
+**hash-chained ledger**, *before* the hours they forecast. Observations arrive later and
+everything is scored against them by **anytime-valid confidence sequences**. Preregistration
+is no longer a document someone has to commit in time; the ledger refuses late forecasts
+by construction.
+
+- **Risk object:** net reserve margin (ERCOT available capacity − supply shocks − load),
+  reported as LOLP, EUE and the odds of a tight hour, not only as a load quantile.
+- **Inputs:** public ERCOT reports, the Open-Meteo weather ensemble and EIA-930. No
+  credentials. Every raw byte is stored by SHA-256.
+- **Arena:** anyone can submit forecasts by pull request and be judged by the same gates
+  ([`arena/README.md`](arena/README.md)).
+- **Honest timing:** a calibrated P99 needs roughly a year of prospective evidence to
+  pass the gate. That figure was computed before any data
+  ([`docs/OBSERVATORY.md`](docs/OBSERVATORY.md#gate-spec-20)).
+
+Start with [`docs/OBSERVATORY.md`](docs/OBSERVATORY.md) and the `/observatory` page.
+The v1 records below are unchanged.
+
 ## Start here
 
 | If you want to… | Go here | Time |

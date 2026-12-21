@@ -11,6 +11,7 @@ import Dashboard from '../../app/(studio)/dashboard/page';
 import EventReplay from '../../app/(studio)/events/polar-vortex/page';
 import History from '../../app/(studio)/history/page';
 import Monitor from '../../app/(studio)/monitor/page';
+import Observatory from '../../app/(studio)/observatory/page';
 import Research from '../../app/(studio)/research/page';
 import Review from '../../app/(studio)/review/page';
 import SameMeter from '../../app/(studio)/briefs/same-meter/page';
@@ -44,6 +45,7 @@ const rendered: Array<[string, () => React.ReactNode]> = [
   ['/events/polar-vortex', () => <EventReplay />],
   ['/history', () => <History />],
   ['/monitor', () => <Monitor />],
+  ['/observatory', () => <Observatory />],
   ['/research', () => <Research />],
   ['/review', () => <Review />],
   ['/scenario', () => <Scenario />],
