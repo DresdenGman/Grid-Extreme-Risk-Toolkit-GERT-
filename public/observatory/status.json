@@ -1,0 +1,227 @@
+{
+ "generated_at": "2026-12-12T07:53:09Z",
+ "ledger": {
+  "records": 137,
+  "head": "6037a3c2ef6b5429c8d5d30d77d731f0a49f5f3ef2fd1acfc2732a53ade4bda2",
+  "records_by_kind": {
+   "gate_spec": 1,
+   "observation": 72,
+   "forecast": 63,
+   "bulletin": 1
+  }
+ },
+ "this_cycle": {
+  "observations_written": 72,
+  "tracker_updates": 0,
+  "forecasts_written": 63,
+  "arena": [],
+  "snapshots": {
+   "official": 1,
+   "adequacy": 1,
+   "wind": 1,
+   "solar": 1,
+   "actual": 3,
+   "weather": 4
+  },
+  "log": []
+ },
+ "model": {
+  "id": "gert-uncertainty-layer-v2",
+  "trained": true,
+  "metadata": {
+   "bootstrap_note": "day-ahead pairs only (horizon fixed at 24 h, no ensemble spread); per-horizon behaviour is learned online by ACI and by --from-ledger retraining",
+   "retrospective_holdout": {
+    "coverage_q50_static": 0.1509,
+    "coverage_q50_with_aci": 0.4926,
+    "coverage_q90_static": 0.6741,
+    "coverage_q90_with_aci": 0.9083,
+    "coverage_q95_static": 0.8083,
+    "coverage_q95_with_aci": 0.9519,
+    "coverage_q99_static": 0.9833,
+    "coverage_q99_with_aci": 0.9912,
+    "feedback_delay_h": 24,
+    "kind": "retrospective holdout, not a gate",
+    "n": 2160,
+    "official_mae_mw": 752.8
+   },
+   "tail_model": {
+    "n_excess": 1722,
+    "scale": 805.414,
+    "shape_xi": 0.11521,
+    "threshold": 2031.0,
+    "threshold_quantile": 0.95
+   },
+   "trained_at": "2026-12-12T07:53:01Z",
+   "training_rows": 34457,
+   "training_source": "EIA-930 six-month bulk files: ERCO day-ahead demand forecast and demand; Open-Meteo historical-forecast temperature"
+  }
+ },
+ "aci": {
+  "eta": 0.05,
+  "scale_decay": 0.02,
+  "states": {
+   "0.5|0-6h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|24-48h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|48-96h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|6-24h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|96-168h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|0-6h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|24-48h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|48-96h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|6-24h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|96-168h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|0-6h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|24-48h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|48-96h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|6-24h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|96-168h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|0-6h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|24-48h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|48-96h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|6-24h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|96-168h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   }
+  }
+ },
+ "gate_overall": "undecided",
+ "snapshot_integrity_errors": []
+}
