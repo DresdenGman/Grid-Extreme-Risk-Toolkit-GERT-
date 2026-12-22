@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="960" height="240" role="img" aria-labelledby="t d">
+<title id="t">Hash chain</title><desc id="d">Ledger records linked by hashes; editing one breaks every later link. Illustration.</desc>
+<style>
+  .serif { font-family: Georgia, 'Source Serif 4', 'Times New Roman', serif; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .sans { font-family: 'IBM Plex Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  .label { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; fill: #6d6b66; }
+  .tick { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #6d6b66; }
+  .draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 2.6s ease-out backwards; }
+  .fade { animation: fade .9s ease-out backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .draw, .fade { animation: none; } }
+</style>
+<rect x="0.5" y="0.5" width="959" height="239" fill="#f7f6f2" stroke="#141414"/>
+
+<text class="label" x="30" y="40">Hash chain · each record carries the hash of the one before it</text>
+
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.050;0.95;1" dur="9s" repeatCount="indefinite"/>
+  <rect x="30" y="70" width="130" height="96" stroke="#141414" fill="#f7f6f2">
+    <animate attributeName="fill" values="#f7f6f2;#f7f6f2;#f7f6f2;#f7f6f2" keyTimes="0;0.55;0.62;1" dur="9s" repeatCount="indefinite"/></rect>
+  <text class="mono" x="40" y="90" font-size="10" fill="#6d6b66">seq 137</text>
+  <text class="mono" x="40" y="108" font-size="11" fill="#141414">forecast</text>
+  <text class="mono" x="40" y="128" font-size="10" fill="#6d6b66">prev a1b2c3…</text>
+  <text class="mono" x="40" y="146" font-size="10" fill="#141414">hash 436587…</text>
+  <line x1="160" x2="185" y1="118" y2="118" stroke="#141414" stroke-width="2"/>
+  
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.117;0.95;1" dur="9s" repeatCount="indefinite"/>
+  <rect x="185" y="70" width="130" height="96" stroke="#141414" fill="#f7f6f2">
+    <animate attributeName="fill" values="#f7f6f2;#f7f6f2;#f7f6f2;#f7f6f2" keyTimes="0;0.55;0.62;1" dur="9s" repeatCount="indefinite"/></rect>
+  <text class="mono" x="195" y="90" font-size="10" fill="#6d6b66">seq 138</text>
+  <text class="mono" x="195" y="108" font-size="11" fill="#141414">forecast</text>
+  <text class="mono" x="195" y="128" font-size="10" fill="#6d6b66">prev 436587…</text>
+  <text class="mono" x="195" y="146" font-size="10" fill="#141414">hash e5184a…</text>
+  <line x1="315" x2="340" y1="118" y2="118" stroke="#141414" stroke-width="2"/>
+  
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.183;0.95;1" dur="9s" repeatCount="indefinite"/>
+  <rect x="340" y="70" width="130" height="96" stroke="#141414" fill="#f7f6f2">
+    <animate attributeName="fill" values="#f7f6f2;#f7f6f2;#f6d6cf;#f7f6f2" keyTimes="0;0.55;0.62;1" dur="9s" repeatCount="indefinite"/></rect>
+  <text class="mono" x="350" y="90" font-size="10" fill="#6d6b66">seq 139</text>
+  <text class="mono" x="350" y="108" font-size="11" fill="#141414">forecast</text>
+  <text class="mono" x="350" y="128" font-size="10" fill="#6d6b66">prev e5184a…</text>
+  <text class="mono" x="350" y="146" font-size="10" fill="#141414">hash 86cb0e…</text>
+  <line x1="470" x2="495" y1="118" y2="118" stroke="#141414" stroke-width="2"/>
+  
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.250;0.95;1" dur="9s" repeatCount="indefinite"/>
+  <rect x="495" y="70" width="130" height="96" stroke="#141414" fill="#f7f6f2">
+    <animate attributeName="fill" values="#f7f6f2;#f7f6f2;#f6d6cf;#f7f6f2" keyTimes="0;0.55;0.62;1" dur="9s" repeatCount="indefinite"/></rect>
+  <text class="mono" x="505" y="90" font-size="10" fill="#6d6b66">seq 140</text>
+  <text class="mono" x="505" y="108" font-size="11" fill="#141414">observation</text>
+  <text class="mono" x="505" y="128" font-size="10" fill="#6d6b66">prev 86cb0e…</text>
+  <text class="mono" x="505" y="146" font-size="10" fill="#141414">hash 287dd2…</text>
+  <line x1="625" x2="650" y1="118" y2="118" stroke="#141414" stroke-width="2"/>
+  
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.317;0.95;1" dur="9s" repeatCount="indefinite"/>
+  <rect x="650" y="70" width="130" height="96" stroke="#141414" fill="#f7f6f2">
+    <animate attributeName="fill" values="#f7f6f2;#f7f6f2;#f6d6cf;#f7f6f2" keyTimes="0;0.55;0.62;1" dur="9s" repeatCount="indefinite"/></rect>
+  <text class="mono" x="660" y="90" font-size="10" fill="#6d6b66">seq 141</text>
+  <text class="mono" x="660" y="108" font-size="11" fill="#141414">forecast</text>
+  <text class="mono" x="660" y="128" font-size="10" fill="#6d6b66">prev 287dd2…</text>
+  <text class="mono" x="660" y="146" font-size="10" fill="#141414">hash ca3095…</text>
+  <line x1="780" x2="805" y1="118" y2="118" stroke="#141414" stroke-width="2"/>
+  
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.383;0.95;1" dur="9s" repeatCount="indefinite"/>
+  <rect x="805" y="70" width="130" height="96" stroke="#141414" fill="#f7f6f2">
+    <animate attributeName="fill" values="#f7f6f2;#f7f6f2;#f6d6cf;#f7f6f2" keyTimes="0;0.55;0.62;1" dur="9s" repeatCount="indefinite"/></rect>
+  <text class="mono" x="815" y="90" font-size="10" fill="#6d6b66">seq 142</text>
+  <text class="mono" x="815" y="108" font-size="11" fill="#141414">bulletin</text>
+  <text class="mono" x="815" y="128" font-size="10" fill="#6d6b66">prev ca3095…</text>
+  <text class="mono" x="815" y="146" font-size="10" fill="#141414">hash 6be359…</text>
+  
+  
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.5;0.55;0.9;1" dur="9s" repeatCount="indefinite"/>
+  <text class="mono" x="340" y="105" font-size="12" fill="#c52f19">✎ value edited</text>
+  <line x1="290" x2="340" y1="185" y2="185" stroke="#c52f19" stroke-width="2"/>
+  <text class="sans" x="30" y="212" font-size="15" fill="#c52f19">verify → "record 139 was modified after it was written" · every later link breaks · CI fails</text>
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.4;0.5;0.52;1" dur="9s" repeatCount="indefinite"/>
+  <text class="sans" x="30" y="212" font-size="15" fill="#2f6b4f">verify → chain intact · forecasts provably written before their hours</text>
+</g>
+
+</svg>

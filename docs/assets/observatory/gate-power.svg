@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="t d">
+<title id="t">Gate power</title><desc id="d">Median days for a calibrated model to pass each coverage gate under gate spec 2.0.</desc>
+<style>
+  .serif { font-family: Georgia, 'Source Serif 4', 'Times New Roman', serif; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .sans { font-family: 'IBM Plex Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  .label { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; fill: #6d6b66; }
+  .tick { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #6d6b66; }
+  .draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 2.6s ease-out backwards; }
+  .fade { animation: fade .9s ease-out backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .draw, .fade { animation: none; } }
+</style>
+<rect x="0.5" y="0.5" width="959" height="319" fill="#f7f6f2" stroke="#141414"/>
+
+<text class="label" x="70" y="36">How long a perfectly calibrated model needs to pass · median of 200 simulations · computed before any data</text>
+<text class="sans" x="70" y="58" font-size="13" fill="#141414">A model off by twice the tolerance failed in 200 of 200 runs at every quantile.</text>
+<text class="mono" x="70" y="100" font-size="14" fill="#141414">P50 ±0.05</text><rect x="210" y="80" width="159.2" height="30" fill="#175a73"><animate attributeName="width" from="0" to="159.2" begin="0.0s" dur="1.2s" fill="freeze"/></rect><text class="mono fade" style="animation-delay:1.0s" x="377.2" y="100" font-size="13" fill="#141414">98 days</text><text class="mono" x="70" y="152" font-size="14" fill="#141414">P90 ±0.03</text><rect x="210" y="132" width="238.9" height="30" fill="#175a73"><animate attributeName="width" from="0" to="238.9" begin="0.3s" dur="1.2s" fill="freeze"/></rect><text class="mono fade" style="animation-delay:1.3s" x="456.9" y="152" font-size="13" fill="#141414">147 days</text><text class="mono" x="70" y="204" font-size="14" fill="#141414">P95 ±0.02</text><rect x="210" y="184" width="352.6" height="30" fill="#175a73"><animate attributeName="width" from="0" to="352.6" begin="0.6s" dur="1.2s" fill="freeze"/></rect><text class="mono fade" style="animation-delay:1.6s" x="570.6" y="204" font-size="13" fill="#141414">217 days</text><text class="mono" x="70" y="256" font-size="14" fill="#141414">P99 ±0.01</text><rect x="210" y="236" width="580.1" height="30" fill="#175a73"><animate attributeName="width" from="0" to="580.1" begin="0.9s" dur="1.2s" fill="freeze"/></rect><text class="mono fade" style="animation-delay:1.9s" x="798.1" y="256" font-size="13" fill="#141414">357 days</text>
+<text class="sans" x="70" y="300" font-size="11" fill="#6d6b66">Independent hours assumed; correlated misses take longer. A P99 claim needs about a year of prospective evidence.</text>
+
+</svg>
