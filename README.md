@@ -1,17 +1,24 @@
 # Grid Extreme Risk Toolkit (GERT)
 
-![Grid Extreme Risk Toolkit (GERT)](docs/assets/hero.png)
+**English** · [简体中文](README.zh-CN.md)
+
+<p align="center"><img src="docs/assets/observatory/hero.svg" alt="ERCOT's official seven-day load forecast with GERT's P50 to P99 tail from the first observatory cycle, above a growing hash chain" width="100%"></p>
 
 [![CI](https://github.com/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-/actions/workflows/ci.yml/badge.svg)](https://github.com/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-)](LICENSE)
+[![Observatory](https://github.com/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-/actions/workflows/observatory.yml/badge.svg)](https://github.com/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-/actions/workflows/observatory.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23982226.svg)](https://doi.org/10.5281/zenodo.23982226)
 [![Dataset DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22975251.svg)](https://doi.org/10.5281/zenodo.22975251)
 [![Live site](https://img.shields.io/badge/live-gert--d.vercel.app-orange)](https://gert-d.vercel.app)
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-)
 
-**Probabilistic grid-risk decision support with tail-risk analysis, calibration gates, and explicit data/model provenance.**
+**A public referee for grid tail risk.** ERCOT publishes the most likely load. GERT writes down, *before each hour arrives*, how far past that line demand could plausibly go and what that means for the reserve margin. Then it scores itself, ERCOT's own forecast, simple baselines and anyone else's entry by the same rules, in public, on a hash-chained ledger nobody can quietly edit.
 
-**Run it in your browser:** [Open in GitHub Codespaces](https://codespaces.new/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-) — nothing to install; the environment sets itself up, recomputes one Historical Lab case as a smoke check, and the app starts on its own.
+| What GERT does | How it is kept honest |
+| --- | --- |
+| Puts a calibrated P50 / P90 / P95 / P99 / P99.9 band on top of **ERCOT's official seven-day forecast** | Every forecast is hash-chained into the ledger before its target hour; late entries are refused by code |
+| Turns load uncertainty into **reserve-margin risk**: odds of a tight hour, LOLP, expected unserved energy | Raw upstream bytes are stored by SHA-256, so every score can be recomputed from the same inputs |
+| Recalibrates online as ERCOT's own bias drifts (adaptive conformal inference) | Calibration gates are confidence sequences, valid at every hour, hashed into the ledger before data |
+| Replays historical storms and heat waves, and opens an **arena** for any forecaster | Out-of-sample and in-sample replays are labeled; arena entries face the same gates |
 
 | 216 hours | Gate rejected | 0 independent retests | Two DOIs |
 | --- | --- | --- | --- |
@@ -19,39 +26,103 @@
 
 The counted public record is the [Community evidence](https://gert-d.vercel.app/community) page. Survey notes in [docs/FEEDBACK.md](docs/FEEDBACK.md) are author-reported, unverified.
 
-## New: the GERT Observatory
-
-GERT now runs as a **public referee** for ERCOT tail risk, not only as one candidate model.
-Every six hours a scheduled job records ERCOT's official seven-day forecast, GERT's
-calibrated tail on top of it, three simple baselines and any arena submissions in a
-**hash-chained ledger**, *before* the hours they forecast. Observations arrive later and
-everything is scored against them by **anytime-valid confidence sequences**. Preregistration
-is no longer a document someone has to commit in time; the ledger refuses late forecasts
-by construction.
-
-- **Risk object:** net reserve margin (ERCOT available capacity − supply shocks − load),
-  reported as LOLP, EUE and the odds of a tight hour, not only as a load quantile.
-- **Inputs:** public ERCOT reports, the Open-Meteo weather ensemble and EIA-930. No
-  credentials. Every raw byte is stored by SHA-256.
-- **Arena:** anyone can submit forecasts by pull request and be judged by the same gates
-  ([`arena/README.md`](arena/README.md)).
-- **Honest timing:** a calibrated P99 needs roughly a year of prospective evidence to
-  pass the gate. That figure was computed before any data
-  ([`docs/OBSERVATORY.md`](docs/OBSERVATORY.md#gate-spec-20)).
-
-Start with [`docs/OBSERVATORY.md`](docs/OBSERVATORY.md) and the `/observatory` page.
-The v1 records below are unchanged.
-
 ## Start here
 
 | If you want to… | Go here | Time |
 | --- | --- | --- |
+| See today's outlook: the bulletin, the forecast band and the margin odds | The `/observatory` page (`npm run dev`, then open it) and its [RSS feed](public/observatory/feed.xml) | 1 min |
+| Understand how the Observatory works, end to end | The tour below and [`docs/OBSERVATORY.md`](docs/OBSERVATORY.md) | ~15 min |
+| Enter your own forecast and be scored next to ERCOT and GERT | [`arena/README.md`](arena/README.md) | ~30 min |
 | Run the full app (web + API) in your browser, nothing to install | [Open in GitHub Codespaces](https://codespaces.new/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-) — setup is automatic and ends by recomputing one Historical Lab case as a smoke check; the app then starts on its own — just trust the folder and allow automatic tasks when VS Code asks (no command to type; `bash start.sh` restarts it) | a few min to build |
 | Reproduce the Historical Lab calculations yourself | [Colab reproduction notebook](docs/notebooks/README.md) or [reproduction guide](docs/HISTORICAL_LAB.md) | ~15 min |
 | Review the evidence, including why the latest model candidate was rejected | [Evidence page](https://gert-d.vercel.app/review) and the [v1.4 decision record](docs/DECISION_RECORD_ERCOT_v1_4.md) | ~10 min |
 | Run GERT with a class or group | [20-minute workshop plan](docs/WORKSHOP.md) | 20 min |
 
-## The problem, in one picture
+## The GERT Observatory, in eight pictures
+
+The v1 story below ends with an honest verdict: a model with real skill was rejected because 96 hours could not show it was calibrated. The Observatory is the answer to that verdict. Instead of one frozen window, it collects prospective evidence every six hours, forever, and lets the evidence decide.
+
+### 1 · One cycle, every six hours
+
+![The observatory cycle: snapshot, observe, learn, issue, adequacy, score, gate, publish](docs/assets/observatory/cycle.svg)
+
+A GitHub Actions job (`.github/workflows/observatory.yml`) runs at 00:40, 06:40, 12:40 and 18:40 UTC:
+
+1. **Snapshot** ERCOT's public reports (seven-day load forecast NP3-561-CD, actual load NP6-345-CD, short-term adequacy NP3-763-CD, wind and solar forecasts) and the Open-Meteo weather ensemble. Every response is gzipped and stored by its SHA-256.
+2. **Observe** recorded load. The first published value is kept for scoring; revisions are recorded next to it.
+3. **Learn**: adaptive conformal inference (ACI) moves each quantile a little up after a miss and a little down after a hit, per lead time.
+4. **Issue** forecasts for 15 lead times from 1 to 168 hours: ERCOT official, GERT, three baselines and any arena entries.
+5. **Adequacy**: 4,000 correlated Monte Carlo paths turn the load band into reserve-margin odds.
+6. **Score** with pinball loss, coverage, energy and variogram scores, by lead-time bucket.
+7. **Gate** with anytime-valid confidence sequences (gate spec 2.0).
+8. **Publish** static JSON, a plain-language bulletin and RSS; verify the whole chain; commit to the `observatory-ledger` branch, never to `main`.
+
+No credentials are needed anywhere in the cycle. The first real cycle ran on 2026-12-12 and wrote 63 forecasts, 72 observations and one bulletin; the chain verified.
+
+### 2 · Written down first
+
+![Hash chain: each ledger record carries the hash of the previous record; editing one breaks every later link](docs/assets/observatory/hash-chain.svg)
+
+Preregistration used to be a document someone had to commit in time (the v1.5 record shows how that can go wrong). In the Observatory it is a property of the data structure: a forecast whose target hour has started is rejected, every record carries the hash of the one before it, and `python -m observatory.run verify` fails in CI if a single byte changes. The gate spec itself is the first record in the ledger.
+
+### 3 · Why predict ERCOT's error instead of the load
+
+![Monthly median of ERCOT day-ahead forecast error, 2023 to 2026](docs/assets/observatory/bias-drift.svg)
+
+ERCOT already forecasts load well (mean absolute error about 750 MW a day ahead over 2023–2026). What nobody publishes is a calibrated statement of how wrong that forecast can be. So GERT models the **residual** (actual − official) with gradient-boosted quantile regression on lead time, hour, weekday, month, the official value and the load-weighted temperature ensemble, plus a generalized-Pareto tail for P99.9.
+
+The chart shows the catch: ERCOT's bias drifts. For most of 2025 it over-forecast by a median of 500–900 MW. Any calibration frozen on past data goes stale. That is why the online layer exists:
+
+![Weekly P90 coverage on a 90-day holdout: the frozen model collapses, ACI holds the target](docs/assets/observatory/aci-coverage.svg)
+
+On the last 90 days, held out and replayed hour by hour with a 24-hour feedback delay, ACI brings every quantile back to its target (P50 0.493, P90 0.908, P95 0.952, P99 0.991). This is a retrospective illustration ([`evidence/observatory_bootstrap.json`](evidence/observatory_bootstrap.json)), not a pass of the gate; only the prospective ledger can do that.
+
+### 4 · Margin, not just load
+
+![ERCOT available capacity against GERT load median and P99 over the next week](docs/assets/observatory/adequacy.svg)
+
+A grid fails when supply runs out, not when demand is high. GERT combines its load paths (Gaussian copula with AR(1) dependence across hours) with ERCOT's own **available capacity** from the Short-Term System Adequacy report, wind and solar forecast error and unplanned outages, including a cold-weather outage term. The result is the probability that the reserve margin drops below 2,500 MW or 3,000 MW in any hour, the probability of any shortfall, and expected unserved energy. The supply-side parameters are stated, illustrative assumptions for now, and are listed as such in every output; the archive the cycle builds is what will be used to estimate them.
+
+### 5 · A gate that can be checked every hour
+
+![A 95% confidence sequence for P90 coverage narrowing into the tolerance band; simulated](docs/assets/observatory/confidence-sequence.svg)
+
+v1.4 was judged on one fixed 96-hour window, where even a perfectly calibrated model would have passed only about a quarter of the time. Gate spec 2.0 ([`observatory/gate_spec.json`](observatory/gate_spec.json)) replaces it with **betting confidence sequences** over 12-hour blocks: intervals that stay valid however often you look, so the gate can be read after every hour without inflating false passes. A quantile passes when its whole interval sits inside the tolerance band and fails when it sits outside. Skill is judged the same way, against the official forecast plus a static residual.
+
+![Median days for a calibrated model to pass each coverage gate](docs/assets/observatory/gate-power.svg)
+
+How long that takes was simulated before any data existed ([`scripts/gate_v2_power.py`](scripts/gate_v2_power.py)). A calibrated P50 passes in about three months; a P99 claim needs about a year. A model off by twice the tolerance failed in every simulated run. These are the numbers to hold the project to.
+
+### 6 · Hindcast theatre: what would GERT have said?
+
+![Winter Storm Uri: ERCOT's day-ahead forecast, recorded load and GERT's band in February 2021](docs/assets/observatory/uri-hindcast.svg)
+
+Four historical cases are replayed with the same pipeline, using only information that existed at issue time (EIA-930 day-ahead forecasts and Open-Meteo historical forecasts): Winter Storm Uri (February 2021, out of sample), the January 2024 cold snap, the August 2023 heat and an April 2023 shoulder week (in sample, illustrative). Uri is the lesson: at one hour on 15 February 2021, ERCOT's forecast was 64,516 MW and recorded load only 52,185 MW, because customers were being cut off. A load-only model would score that hour as a large over-forecast. Only the margin view shows it as the failure it was.
+
+### 7 · The arena
+
+![Forecasters submit to the same ledger and are ranked by the same rules](docs/assets/observatory/arena.svg)
+
+Anyone can drop a JSON file of quantile forecasts into [`arena/inbox/`](arena/inbox/) by pull request. The `arena-check` workflow validates it, the next cycle writes it into the ledger (refusing any hour that has already started) and it is scored on the same observations and gates as ERCOT and GERT. The leaderboard compares entries only on hours they all covered.
+
+### 8 · The page
+
+![The /observatory page: status, bulletin, forecast band, reserve-margin odds, gate, arena and hindcast](docs/assets/observatory/shot-observatory-full.png)
+
+`/observatory` reads only the published JSON. It shows the last cycle and chain head, the seven-day bulletin, the official forecast with GERT's band, the tightest hours by margin, the gate state, the arena leaderboard and the hindcasts. The copy in [`public/observatory/`](public/observatory/) is the first real cycle; point `NEXT_PUBLIC_OBSERVATORY_URL` at the ledger branch to serve live data.
+
+### What is not done yet
+
+- Every gate reads **UNDECIDED** and will for months. That is the design, not a delay.
+- Supply-side parameters (outage size, renewable error) are assumptions until estimated from the archive.
+- The serving model was trained on day-ahead pairs only; longer lead times rely on ACI until the ledger has its own pairs to retrain on.
+- The arena has no outside entrants yet.
+
+## Where GERT came from: the v1 record
+
+Everything below documents the first generation — the Historical Lab, the v1.4 rejection and the v1.5 evidence-only record. It is unchanged.
+
+### The problem, in one picture
 
 ![Recorded ERCOT load, Aug 9–11 2023, against an assumed 80,000 MW capacity](docs/assets/load-curve.png)
 
@@ -153,6 +224,7 @@ The release contract and promotion gates are documented in [`docs/PRODUCT_RELEAS
 | Scenario Lab | Perturb weather and physical drivers through the active model contract | Gated until model validation |
 | Event Replay | Explain how tail pressure can evolve during an extreme event | Labeled educational reconstruction |
 | Evidence | Publish skill, coverage, promotion gates, provenance, and limitations | Versioned observed evidence |
+| Observatory | Official forecast with GERT's band, reserve-margin odds, gates, arena and hindcasts from the ledger | Prospective record; gates undecided until evidence accrues |
 
 
 ## Mathematical core
@@ -264,7 +336,18 @@ npm audit --audit-level=high
 
 # Container
 docker build -t gert-backend .
+
+# Observatory: train the bootstrap model (keyless EIA-930 bulk files, ~10 min),
+# run one live cycle into a scratch directory, then verify the chain
+./.venv/bin/python -m observatory.train --data ledger-data --start 2023-01-01
+./.venv/bin/python -m observatory.run cycle --data ledger-data --public ledger-data/public --force-issue
+./.venv/bin/python -m observatory.run verify --data ledger-data
+
+# Rebuild the README figures from committed data
+./.venv/bin/python scripts/build_readme_figures.py
 ```
+
+On 2026-12-21, with the Observatory added: 173 backend and 89 frontend tests passed, and the production build listed `/observatory`.
 
 CI repeats the tests, typecheck, dependency audits, production build, container readiness, production stub gate, CORS checks, and security-header checks.
 
