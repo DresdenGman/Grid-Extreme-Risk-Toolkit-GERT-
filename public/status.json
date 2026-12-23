@@ -1,0 +1,42 @@
+{
+ "generated_at": "2026-12-23T14:21:59Z",
+ "ledger": {
+  "records": 89,
+  "head": "8225974d0d4cedc18975f133db5ea46de3e7549065205c6a205f8987f41cca7f",
+  "records_by_kind": {
+   "gate_spec": 1,
+   "observation": 72,
+   "forecast": 15,
+   "bulletin": 1
+  }
+ },
+ "this_cycle": {
+  "observations_written": 72,
+  "tracker_updates": 0,
+  "forecasts_written": 15,
+  "arena": [],
+  "snapshots": {
+   "official": 1,
+   "adequacy": 1,
+   "wind": 1,
+   "solar": 1,
+   "actual": 3,
+   "weather": 4
+  },
+  "log": [
+   "no trained uncertainty layer found; issuing official and baseline-free forecasts only"
+  ]
+ },
+ "model": {
+  "id": "gert-uncertainty-layer-v2",
+  "trained": false,
+  "metadata": {}
+ },
+ "aci": {
+  "eta": 0.05,
+  "scale_decay": 0.02,
+  "states": {}
+ },
+ "gate_overall": "undecided",
+ "snapshot_integrity_errors": []
+}

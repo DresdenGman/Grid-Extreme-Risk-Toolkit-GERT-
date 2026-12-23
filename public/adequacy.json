@@ -1,0 +1,15 @@
+{
+ "hours": [],
+ "window": {},
+ "assumptions": {
+  "wind_error_fraction": 0.15,
+  "solar_error_fraction": 0.1,
+  "forced_outage_base_mw": 1500.0,
+  "forced_outage_sd_mw": 1000.0,
+  "freeze_threshold_c": -2.0,
+  "freeze_outage_mw_per_c2": 250.0,
+  "shock_rho": 0.95,
+  "label": "illustrative defaults; to be re-estimated from the archive"
+ },
+ "issued_at": "2026-12-23T14:00:00Z"
+}
