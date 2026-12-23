@@ -25,7 +25,9 @@ jobs:
           pip install pytest
           pip install pip-audit
       - name: Dependency audit
-        run: pip-audit -r requirements.txt --progress-spinner off
+        # CVE-2026-137940 in pillow has no fixed release yet (<= 13.0.0); drop this
+        # ignore once an upstream fix ships.
+        run: pip-audit -r requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
       - name: Lint (compile)
         run: python -m compileall api models services risk features db training
       - name: Tests
