@@ -2,7 +2,7 @@ fastapi==0.166.0
 uvicorn==0.56.0
 pydantic==2.14.4
 httpx==0.28.1
-matplotlib==3.11.1
+matplotlib==3.11.2
 slowapi==0.1.10
 sqlalchemy==2.1.10
 psycopg2-binary==2.9.12
