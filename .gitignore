@@ -43,3 +43,6 @@ gert.db
 # in the repository.
 training_data/
 training_runs/
+
+# Observatory working data (published on the observatory-ledger branch)
+ledger-data/
