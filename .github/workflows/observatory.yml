@@ -1,0 +1,74 @@
+name: Observatory
+
+# One cycle every six hours: snapshot public data, record observations,
+# issue forecasts, score, publish. The ledger lives on the orphan branch
+# `observatory-ledger`, never on main, so cycles do not trigger CI or deploys.
+on:
+  schedule:
+    - cron: "40 0,6,12,18 * * *"
+  workflow_dispatch:
+    inputs:
+      force_issue:
+        description: "Issue forecasts even if this slot already has them"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: observatory-ledger
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Check out the ledger branch
+        run: |
+          git config --global user.name "gert-observatory[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin observatory-ledger >/dev/null; then
+            git fetch --depth 1 origin observatory-ledger
+            git worktree add -B observatory-ledger ledger-data origin/observatory-ledger
+          else
+            git worktree add --detach ledger-data
+            (cd ledger-data && git checkout -q --orphan observatory-ledger && git rm -rfq .)
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Run one cycle
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+        run: |
+          python -m observatory.run cycle \
+            --data ledger-data \
+            --public ledger-data/public \
+            ${{ inputs.force_issue && '--force-issue' || '' }}
+
+      - name: Verify the hash chain and every snapshot
+        run: python -m observatory.run verify --data ledger-data
+
+      - name: Commit the ledger
+        working-directory: ledger-data
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing new"
+            exit 0
+          fi
+          HEAD_HASH=$(python -c "import json;print(json.load(open('ledger/HEAD.json'))['hash'])")
+          git commit -q -m "cycle $(date -u +%Y-%m-%dT%H:%MZ) head ${HEAD_HASH:0:16}"
+          git push origin observatory-ledger

@@ -1,0 +1,78 @@
+name: Observatory model
+
+# Retrain the uncertainty layer and refresh the hindcast replays. Bootstrap
+# mode learns from EIA-930 history; ledger mode learns from the
+# observatory's own as-issued forecasts once enough have been scored.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "bootstrap (EIA-930 history) or ledger (as-issued pairs)"
+        type: choice
+        options: [bootstrap, ledger]
+        default: bootstrap
+      start:
+        description: "First training day for bootstrap mode"
+        default: "2023-01-01"
+  schedule:
+    - cron: "15 9 1 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: observatory-ledger
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the ledger branch
+        run: |
+          git config --global user.name "gert-observatory[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin observatory-ledger >/dev/null; then
+            git fetch --depth 1 origin observatory-ledger
+            git worktree add -B observatory-ledger ledger-data origin/observatory-ledger
+          else
+            git worktree add --detach ledger-data
+            (cd ledger-data && git checkout -q --orphan observatory-ledger && git rm -rfq .)
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Train
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+        run: |
+          if [ "${{ inputs.source }}" = "ledger" ]; then
+            python -m observatory.train --data ledger-data --from-ledger
+          else
+            python -m observatory.train --data ledger-data --start "${{ inputs.start || '2023-01-01' }}"
+          fi
+      - name: Hindcast replays
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+        run: python -m observatory.hindcast --data ledger-data --out ledger-data/public/hindcast
+      - name: Record the model card in the ledger and commit
+        working-directory: ledger-data
+        run: |
+          cd ..
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          from observatory.ledger import Ledger
+          folder = Path("ledger-data/models/gert-uncertainty-layer-v2")
+          digest = hashlib.sha256((folder / "model.joblib").read_bytes()).hexdigest()
+          meta = json.loads((folder / "metadata.json").read_text())
+          Ledger("ledger-data/ledger").append_document("model_card", {"model_id": meta["model_id"], "model_sha256": digest, "trained_at": meta.get("trained_at"), "training_rows": meta.get("training_rows")})
+          PY
+          cd ledger-data
+          git add -A
+          git diff --cached --quiet || git commit -q -m "model $(date -u +%Y-%m-%d)"
+          git push origin observatory-ledger
