@@ -19,6 +19,26 @@ not done.
 | Sustainability | A stated model for who benefits, who hosts or pays, and why the project continues without depending on one person's spare time | Not yet — see "Later" below; this page deliberately does not invent one |
 | Community | Contributors beyond the author; maintained release cadence | Early — contributions and reviews welcome; release cadence formalized from v1.2 |
 
+## Observatory phases
+
+| Phase | Deliverable | Status |
+| --- | --- | --- |
+| P0 Foundation | Content-addressed snapshots, hash-chained ledger, scheduled cycle, official + baseline issuers | Built; the prospective record starts 2026-12-12 |
+| P1 Uncertainty layer | Residual quantiles on ERCOT's forecast, ACI, gate spec 2.0 with confidence sequences | Built; gates undecided until evidence accrues (months, by the power simulation) |
+| P2 Adequacy | Net-margin Monte Carlo, LOLP/EUE, GPD tail, correlated trajectories | Built; supply-shock parameters are stated assumptions awaiting estimation from the archive |
+| P3 Arena and hindcasts | Pull-request submissions, leaderboard, hindcast theatre | Built; no external entrants yet |
+| P4 Bulletin | Daily bulletin, RSS, bulletin hashes in the ledger | Built; distribution beyond RSS not started |
+
+Outcome milestones that code cannot complete:
+
+- 30 consecutive days of uninterrupted cycles.
+- The first gate decision, of either sign.
+- Retraining on the ledger's own as-issued pairs (`--from-ledger`).
+- Estimating the supply-shock parameters from archived ERCOT wind/solar
+  errors and outage reports.
+- The first external arena entrant.
+- A season DOI.
+
 ## Now
 
 - Keep the author-reported, unverified survey summary in

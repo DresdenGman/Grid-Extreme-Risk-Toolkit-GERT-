@@ -8,6 +8,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **GERT Observatory** (`observatory/`, `docs/OBSERVATORY.md`): a prospective,
+  hash-chained forecast ledger with content-addressed snapshots of every
+  upstream response. It runs every six hours on GitHub Actions and commits to
+  the orphan branch `observatory-ledger`.
+- An uncertainty layer on top of ERCOT's official seven-day forecast:
+  gradient-boosted residual quantiles, online ACI recalibration per quantile
+  and lead time, and a GPD tail for P99.9. Bootstrapped from EIA-930
+  day-ahead pairs, 2023-01-01 → 2026-12-09.
+- Gate spec 2.0: anytime-valid betting confidence sequences, tolerances that
+  scale with the tail, and a skill gate against ERCOT's forecast plus its
+  historical error. Time to decision was simulated before any data
+  (`scripts/gate_v2_power.py`, `evidence/gate_v2_power.json`).
+- Resource-adequacy outlook: a net-margin Monte Carlo over ERCOT's
+  Short-Term System Adequacy capacity, renewable error and
+  temperature-dependent unplanned outages. Publishes LOLP, EUE and
+  reserve-threshold odds.
+- An open forecasting arena (`arena/`): submissions by pull request, the same
+  ledger and the same gates, and a leaderboard on common support.
+- Hindcast theatre replays (Feb 2021, Jan 2024, Aug 2023, Apr 2023), each
+  labelled in-sample or out-of-sample.
+- Daily tail-risk bulletin with an RSS feed. Bulletin hashes are written to
+  the ledger.
+- `/observatory` page and `lib/observatory.ts`, which read only the
+  published JSON.
+
 - One-click GitHub Codespaces environment. The dev container installs Python
   and Node dependencies, recomputes one Historical Lab case (summer-2023,
   80,000 MW, 5%) as a smoke check, and starts the web app and API. README
