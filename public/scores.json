@@ -1,5 +1,28 @@
 {
- "generated_at": "2026-12-24T06:44:07Z",
+ "generated_at": "2026-12-24T19:15:13Z",
  "observation_policy": "first",
- "rows": []
+ "rows": [
+  {
+   "issuer": "ercot-official",
+   "model_id": "np3-561-cd-seven-day",
+   "bucket": "0-6h",
+   "tau": 0.5,
+   "n": 8,
+   "coverage": 0.375,
+   "coverage_error": -0.125,
+   "mean_pinball": 317.8696875000005,
+   "longest_exceedance_run": 4
+  },
+  {
+   "issuer": "ercot-official",
+   "model_id": "np3-561-cd-seven-day",
+   "bucket": "6-24h",
+   "tau": 0.5,
+   "n": 1,
+   "coverage": 0.0,
+   "coverage_error": -0.5,
+   "mean_pinball": 265.71000000000276,
+   "longest_exceedance_run": 1
+  }
+ ]
 }
