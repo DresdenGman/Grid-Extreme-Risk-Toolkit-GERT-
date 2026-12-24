@@ -1,13 +1,13 @@
 {
- "generated_at": "2026-12-23T23:31:19Z",
+ "generated_at": "2026-12-24T06:44:07Z",
  "ledger": {
-  "records": 105,
-  "head": "a082126df85bac7984e9ea8ad1a8ed5d6cdf83e908ead503683ccbec757e34c6",
+  "records": 121,
+  "head": "61f09693b5d0aff510839df7bff7da7c327bc8a99eb0f3d1105d223b842d4e18",
   "records_by_kind": {
    "gate_spec": 1,
    "observation": 72,
-   "forecast": 30,
-   "bulletin": 2
+   "forecast": 45,
+   "bulletin": 3
   }
  },
  "this_cycle": {
