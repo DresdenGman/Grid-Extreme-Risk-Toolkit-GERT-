@@ -122,7 +122,8 @@ def coverage_gate(
     hits: Sequence[bool],
     tau: float,
     tolerance: float,
-    block_hours: int = 24,
+    *,
+    block_hours: int,
     alpha: float = 0.05,
 ) -> GateDecision:
     """Hits must be in target-time order for a single forecast stream."""
@@ -145,7 +146,8 @@ def coverage_gate(
 def skill_gate(
     own_losses: Sequence[float],
     reference_losses: Sequence[float],
-    block_hours: int = 24,
+    *,
+    block_hours: int,
     alpha: float = 0.05,
 ) -> GateDecision:
     """Pass when the candidate beats the reference in more than half of the
@@ -180,7 +182,8 @@ def simulate_time_to_decision(
     tau: float,
     tolerance: float,
     true_coverage: float,
-    block_hours: int = 24,
+    *,
+    block_hours: int,
     max_days: int = 730,
     trials: int = 200,
     alpha: float = 0.05,
