@@ -62,9 +62,11 @@ class CAISOAdapter(GridDataAdapter):
     async def fetch_historical_load(
         self, region: str, start_time: datetime, end_time: datetime
     ) -> list[GridLoadData]:
-        """Fetch historical CAISO load data."""
-        # TODO: Implement CAISO historical data parsing
-        return []
+        """Not supported: no CAISO historical feed is connected."""
+        raise NotImplementedError(
+            "CAISO historical load is not implemented; "
+            "an empty list would look like a period with no data."
+        )
 
     async def fetch_weather(self, region: str) -> WeatherData:
         """Fetch weather for CAISO region via Open-Meteo."""
