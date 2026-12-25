@@ -1,0 +1,68 @@
+"""Arena PR check: per-file accepted/refused/schema-error summary."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+from observatory.arena import main
+
+
+def _submission(issued: datetime, targets: list[datetime], **overrides) -> dict:
+    payload = {
+        "team": "example-team",
+        "model_id": "example-model",
+        "region": "ERCOT_SYSTEM",
+        "issued_at": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "forecasts": [
+            {
+                "target_time": target.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "quantiles": {"0.5": 52000, "0.9": 54600, "0.95": 55640, "0.99": 57200},
+            }
+            for target in targets
+        ],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _write(tmp_path, name: str, payload: dict):
+    path = tmp_path / name
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_summary_counts_accepted_and_already_started_hours(tmp_path, monkeypatch, capsys):
+    issued = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+    path = _write(
+        tmp_path,
+        "team.json",
+        _submission(issued, [issued + timedelta(hours=1), issued + timedelta(hours=5)]),
+    )
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+
+    assert main([str(path)]) == 0
+
+    out = capsys.readouterr().out
+    assert "OK - 1 hour(s) accepted, 1 refused (target hour already started), 0 schema error(s)" in out
+    written = summary.read_text(encoding="utf-8")
+    assert written.startswith("## Arena check")
+    assert "1 hour(s) accepted, 1 refused" in written
+
+
+def test_summary_names_schema_error_fields_and_rejects(tmp_path, monkeypatch, capsys):
+    issued = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    path = _write(
+        tmp_path,
+        "bad.json",
+        _submission(issued, [issued + timedelta(hours=3)], team="Not A Slug", region="ELSEWHERE"),
+    )
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+
+    assert main([str(path)]) == 1
+
+    out = capsys.readouterr().out
+    assert "REJECTED - 0 hour(s) accepted" in out
+    assert "team must be a lowercase slug" in out
+    assert "region must be one of" in out
