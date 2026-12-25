@@ -197,8 +197,16 @@ def leaderboard(rows: Sequence[Any], bucket: str, min_targets: int = 24) -> list
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Validate submission files (used by the arena pull-request check)."""
+    """Validate submission files (used by the arena pull-request check).
+
+    For each file, print how many target hours are accepted, how many are
+    refused because the target hour has already started, and any schema
+    errors with the field they belong to. The same summary is appended to
+    $GITHUB_STEP_SUMMARY when that variable is set, so it shows on the
+    pull request's checks page.
+    """
     import argparse
+    import os
     import sys
 
     from observatory.timeutil import utc_now
@@ -208,26 +216,44 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     now = utc_now()
     failed = 0
+    lines: list[str] = []
     for name in args.files:
         try:
             payload = json.loads(Path(name).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            print(f"{name}: unreadable JSON ({exc})")
+            lines.append(f"{name}: REJECTED - unreadable JSON ({exc})")
+            failed += 1
+            continue
+        if not isinstance(payload, dict):
+            lines.append(f"{name}: REJECTED - 0 hour(s) accepted, 0 refused "
+                         "(target hour already started), 1 schema error(s)")
+            lines.append("  - submission must be a JSON object")
             failed += 1
             continue
         errors = validate_submission(payload, now)
-        late = [
-            item["target_time"]
-            for item in payload.get("forecasts", [])
+        forecasts = payload.get("forecasts")
+        total = len(forecasts) if isinstance(forecasts, list) else 0
+        late = sum(
+            1
+            for item in forecasts or []
             if isinstance(item, dict) and "target_time" in item and _safe_before(item["target_time"], now)
-        ]
+        ) if isinstance(forecasts, list) else 0
+        accepted = 0 if errors else total - late
+        verdict = "REJECTED" if errors else "OK"
+        lines.append(
+            f"{name}: {verdict} - {accepted} hour(s) accepted, {late} refused "
+            f"(target hour already started), {len(errors)} schema error(s)"
+        )
+        lines.extend(f"  - {error}" for error in errors)
         if errors:
             failed += 1
-            print(f"{name}: REJECTED")
-            for error in errors:
-                print(f"  - {error}")
-        else:
-            print(f"{name}: OK ({len(payload['forecasts'])} forecasts; {len(late)} already started and will be refused at ingestion)")
+    for line in lines:
+        print(line)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write("## Arena check\n\n")
+            handle.write("\n".join(lines) + "\n")
     return 1 if failed else 0
 
 

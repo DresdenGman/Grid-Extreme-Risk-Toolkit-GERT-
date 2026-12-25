@@ -24,6 +24,19 @@ Rules:
   per file.
 - No personal data in any field.
 
+## Your first entry in 5 minutes
+
+1. Copy `arena/examples/example-submission.json` to
+   `arena/inbox/<team>-<issued_at>.json` and put your own team, model and
+   forecasts in it.
+2. Check it before you push: `python -m observatory.arena arena/inbox/<your-file>.json`
+   prints how many hours are accepted, how many are refused because the
+   target hour has already started, and any schema errors with the field
+   name. The same summary appears on the pull request's checks page.
+3. Open the pull request. Hours whose target has already started by the
+   time the submission is merged are refused, so issue early and target
+   hours that are still ahead.
+
 ## How you are scored
 
 Scores are computed from the ledger alone (`observatory/scoring.py`):
