@@ -11,9 +11,10 @@ import pytest
 
 from observatory.aci import QuantileTracker
 from observatory.evt import TailModel
+from observatory.gates import evaluate as evaluate_gates, load_spec
 from observatory.ledger import Forecast, Ledger, LedgerError, Observation
 from observatory.scenarios import estimate_rho, inverse_cdf, sample_trajectories
-from observatory.scoring import energy_score, horizon_bucket, join, pinball, summarize
+from observatory.scoring import ScoredQuantile, energy_score, horizon_bucket, join, pinball, summarize
 from observatory.sequential import betting_cs, coverage_gate, skill_gate
 from observatory.snapshot import SnapshotIntegrityError, SnapshotStore
 
@@ -156,6 +157,45 @@ def test_skill_gate():
     own = rng.random(24 * 200)
     assert skill_gate(own, own + 0.5, block_hours=24).status == "pass"
     assert skill_gate(own + 0.5, own, block_hours=24).status == "fail"
+
+
+def test_skill_gate_respects_minimum_blocks():
+    spec, _ = load_spec()
+    block = int(spec["block_hours"])
+    min_blocks = int(spec["minimum_blocks"])
+    ref = spec["skill_reference"]
+    bucket = spec["gated_buckets"][0]
+
+    def build_rows(n_blocks: int, candidate_wins: bool) -> list[ScoredQuantile]:
+        rows: list[ScoredQuantile] = []
+        cand_forecast, ref_forecast = (50000.0, 51000.0) if candidate_wins else (51000.0, 50000.0)
+        for h in range(n_blocks * block):
+            target = (T0 + timedelta(hours=h + 12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            issued = (T0 + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rows.append(ScoredQuantile("gert", "m1", "ERCOT_SYSTEM", target, issued, 12.0, bucket, 0.5, cand_forecast, 50000.0))
+            rows.append(ScoredQuantile(ref["issuer"], ref["model_id"], "ERCOT_SYSTEM", target, issued, 12.0, bucket, 0.5, ref_forecast, 50000.0))
+        return rows
+
+    def skill_decision(result: dict) -> dict:
+        return next(d for d in result["decisions"] if d["bucket"] == bucket and d["name"].startswith("skill"))
+
+    # 29 blocks of clear wins would pass raw skill_gate, but evaluate() must hold it undecided until 30 blocks
+    below = evaluate_gates(build_rows(min_blocks - 1, candidate_wins=True), "gert", "m1", spec)
+    d_below = skill_decision(below)
+    assert d_below["n_blocks"] == min_blocks - 1
+    assert d_below["status"] == "undecided"
+    assert d_below["note"] == f"fewer than {min_blocks} blocks"
+
+    # At exactly 30 blocks, the same clear wins pass without a downgrade note
+    at_min = evaluate_gates(build_rows(min_blocks, candidate_wins=True), "gert", "m1", spec)
+    d_at_min = skill_decision(at_min)
+    assert d_at_min["n_blocks"] == min_blocks
+    assert d_at_min["status"] == "pass"
+    assert "note" not in d_at_min
+
+    # Clear losses still fail even below minimum_blocks
+    loss = evaluate_gates(build_rows(min_blocks - 1, candidate_wins=False), "gert", "m1", spec)
+    assert skill_decision(loss)["status"] == "fail"
 
 
 # -- ACI -------------------------------------------------------------------

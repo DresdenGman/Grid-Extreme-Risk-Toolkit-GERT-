@@ -37,14 +37,15 @@ def evaluate(
             ref[(row.bucket, row.target_time, row.tau)] = row.loss
 
     decisions: list[dict[str, Any]] = []
+    minimum_blocks = int(spec["minimum_blocks"])
     for bucket in spec["gated_buckets"]:
         for key, tolerance in spec["coverage_tolerance"].items():
             tau = float(key)
             stream = _one_per_target(own.get((bucket, tau), []))
-            decision = coverage_gate([r.hit for r in stream], tau, float(tolerance), block, alpha).as_dict()
-            if decision["n_blocks"] < spec["minimum_blocks"] and decision["status"] == "pass":
-                decision["status"] = "undecided"
-                decision["note"] = f"fewer than {spec['minimum_blocks']} blocks"
+            decision = _apply_minimum_blocks(
+                coverage_gate([r.hit for r in stream], tau, float(tolerance), block, alpha).as_dict(),
+                minimum_blocks,
+            )
             decision["bucket"] = bucket
             decisions.append(decision)
         # Skill: matched on (target, tau) across every served quantile.
@@ -58,7 +59,10 @@ def evaluate(
                 if other is not None:
                     own_losses.append(r.loss)
                     ref_losses.append(other)
-        skill = skill_gate(own_losses, ref_losses, block, alpha).as_dict()
+        skill = _apply_minimum_blocks(
+            skill_gate(own_losses, ref_losses, block, alpha).as_dict(),
+            minimum_blocks,
+        )
         skill["bucket"] = bucket
         decisions.append(skill)
 
@@ -70,6 +74,13 @@ def evaluate(
     else:
         overall = "undecided"
     return {"issuer": issuer, "model_id": model_id, "overall": overall, "decisions": decisions}
+
+
+def _apply_minimum_blocks(decision: dict[str, Any], minimum_blocks: int) -> dict[str, Any]:
+    if decision["n_blocks"] < minimum_blocks and decision["status"] == "pass":
+        decision["status"] = "undecided"
+        decision["note"] = f"fewer than {minimum_blocks} blocks"
+    return decision
 
 
 def _one_per_target(items: Sequence[ScoredQuantile]) -> list[ScoredQuantile]:
