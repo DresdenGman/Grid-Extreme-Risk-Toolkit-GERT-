@@ -8,6 +8,12 @@ from __future__ import annotations
 import os
 import re
 
+from env_file import load_env_file
+
+# The setup guides put settings in the repo-root .env; read it before the
+# module-level config below parses the environment.
+load_env_file()
+
 
 class RuntimeConfig:
     """Immutable validated runtime configuration.

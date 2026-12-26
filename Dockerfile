@@ -25,6 +25,7 @@ COPY alerts/ alerts/
 COPY bulletin/ bulletin/
 COPY evidence/ evidence/
 COPY generate_bulletin.py .
+COPY env_file.py .
 COPY main.py .
 COPY requirements.txt .
 COPY .env.example .

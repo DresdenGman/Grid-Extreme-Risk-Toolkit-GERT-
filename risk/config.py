@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import os
 
+from env_file import load_env_file
+
+load_env_file()
+
 
 def _get_float(name: str, default: float) -> float:
     raw = os.getenv(name)

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The backend now loads the repo-root `.env` file the setup guides ask for, before `api.config`, `db.connection` and `risk.config` read their settings. Real environment variables win over the file, a missing file is not an error, and the test suite loads no `.env` at all. Fixes #57.
+
 ### Added
 
 - **GERT Observatory** (`observatory/`, `docs/OBSERVATORY.md`): a prospective,
