@@ -302,7 +302,7 @@ The stub is available for development, but production deliberately refuses stub 
 
 ## Configuration
 
-Backend secrets belong only in Railway or a local ignored environment file. Never expose them with a `NEXT_PUBLIC_` prefix.
+Backend secrets belong only in Railway or a local ignored environment file. Never expose them with a `NEXT_PUBLIC_` prefix. The backend loads `.env` from the repository root at startup; variables already set in the process environment take precedence, and a missing file leaves defaults unchanged.
 
 | Variable | Purpose |
 | --- | --- |
