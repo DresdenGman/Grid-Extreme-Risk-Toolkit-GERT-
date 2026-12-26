@@ -41,7 +41,7 @@ def evaluate(
         for key, tolerance in spec["coverage_tolerance"].items():
             tau = float(key)
             stream = _one_per_target(own.get((bucket, tau), []))
-            decision = coverage_gate([r.hit for r in stream], tau, float(tolerance), block, alpha).as_dict()
+            decision = coverage_gate([r.hit for r in stream], tau, float(tolerance), block_hours=block, alpha=alpha).as_dict()
             if decision["n_blocks"] < spec["minimum_blocks"] and decision["status"] == "pass":
                 decision["status"] = "undecided"
                 decision["note"] = f"fewer than {spec['minimum_blocks']} blocks"
@@ -58,7 +58,7 @@ def evaluate(
                 if other is not None:
                     own_losses.append(r.loss)
                     ref_losses.append(other)
-        skill = skill_gate(own_losses, ref_losses, block, alpha).as_dict()
+        skill = skill_gate(own_losses, ref_losses, block_hours=block, alpha=alpha).as_dict()
         skill["bucket"] = bucket
         decisions.append(skill)
 

@@ -14,7 +14,7 @@ from observatory.evt import TailModel
 from observatory.ledger import Forecast, Ledger, LedgerError, Observation
 from observatory.scenarios import estimate_rho, inverse_cdf, sample_trajectories
 from observatory.scoring import energy_score, horizon_bucket, join, pinball, summarize
-from observatory.sequential import betting_cs, coverage_gate, skill_gate
+from observatory.sequential import betting_cs, coverage_gate, simulate_time_to_decision, skill_gate
 from observatory.snapshot import SnapshotIntegrityError, SnapshotStore
 
 T0 = datetime(2026, 12, 12, 0, tzinfo=timezone.utc)
@@ -154,8 +154,27 @@ def test_coverage_gate_decides_both_ways():
 def test_skill_gate():
     rng = np.random.default_rng(3)
     own = rng.random(24 * 200)
-    assert skill_gate(own, own + 0.5, block_hours=24).status == "pass"
-    assert skill_gate(own + 0.5, own, block_hours=24).status == "fail"
+    assert skill_gate(own, own + 0.5, block_hours=12).status == "pass"
+    assert skill_gate(own + 0.5, own, block_hours=12).status == "fail"
+
+
+def test_gate_helpers_require_block_hours_keyword():
+    hits = [True] * 24
+    losses = [1.0] * 24
+    with pytest.raises(TypeError):
+        coverage_gate(hits, 0.9, 0.03)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        coverage_gate(hits, 0.9, 0.03, 12)  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        skill_gate(losses, losses)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        skill_gate(losses, losses, 12)  # type: ignore[misc]
+    with pytest.raises(TypeError):
+        simulate_time_to_decision(0.9, 0.03, 0.9)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        simulate_time_to_decision(0.9, 0.03, 0.9, 12)  # type: ignore[misc]
+    sim = simulate_time_to_decision(0.9, 0.03, 0.9, block_hours=12, max_days=14, trials=2)
+    assert sim["block_hours"] == 12
 
 
 # -- ACI -------------------------------------------------------------------
