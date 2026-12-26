@@ -6,6 +6,15 @@ export type HistoricalCase = (typeof historicalCases)[number];
 export const ANALYSIS_VERSION = 'historical-capacity-v1';
 export const REPO_URL = 'https://github.com/DresdenGman/Grid-Extreme-Risk-Toolkit-GERT-';
 
+const reduceLoad = (loadMw: number, reductionPercent: number) => loadMw * (1 - reductionPercent / 100);
+const minimumReduction = (peakMw: number, capacityMw: number) => Math.max(0, 100 * (1 - capacityMw / peakMw));
+
+export function displayedMinimumReduction(peakMw: number, capacityMw: number) {
+  const hundredths = Math.floor(minimumReduction(peakMw, capacityMw) * 100);
+  // Check the displayed value using the same arithmetic as the hourly analysis.
+  return reduceLoad(peakMw, hundredths / 100) <= capacityMw ? hundredths / 100 : (hundredths + 1) / 100;
+}
+
 export function analyzeHistory(example: HistoricalCase, capacityMw: number, reductionPercent: number) {
   if (!Number.isFinite(capacityMw) || capacityMw < 10000 || capacityMw > 120000) {
     throw new RangeError('Capacity must be between 10,000 and 120,000 MW.');
@@ -14,7 +23,7 @@ export function analyzeHistory(example: HistoricalCase, capacityMw: number, redu
     throw new RangeError('Load reduction must be between 0 and 20 percent.');
   }
   const rows = example.hours.map((hour) => {
-    const adjustedLoadMw = hour.load_mw * (1 - reductionPercent / 100);
+    const adjustedLoadMw = reduceLoad(hour.load_mw, reductionPercent);
     return {
       timestamp: hour.timestamp,
       recordedLoadMw: hour.load_mw,
@@ -26,16 +35,17 @@ export function analyzeHistory(example: HistoricalCase, capacityMw: number, redu
   });
   const originalGapMwh = rows.reduce((sum, row) => sum + row.originalGapMw, 0);
   const adjustedGapMwh = rows.reduce((sum, row) => sum + row.adjustedGapMw, 0);
+  const recordedPeakMw = Math.max(...rows.map((row) => row.recordedLoadMw));
   return {
     rows,
-    recordedPeakMw: Math.max(...rows.map((row) => row.recordedLoadMw)),
+    recordedPeakMw,
     adjustedPeakMw: Math.max(...rows.map((row) => row.adjustedLoadMw)),
     originalHoursAboveCapacity: rows.filter((row) => row.originalGapMw > 0).length,
     adjustedHoursAboveCapacity: rows.filter((row) => row.adjustedGapMw > 0).length,
     originalGapMwh,
     adjustedGapMwh,
     avoidedGapMwh: originalGapMwh - adjustedGapMwh,
-    minimumUniformReductionPercent: Math.max(0, 100 * (1 - capacityMw / Math.max(...rows.map((row) => row.recordedLoadMw)))),
+    minimumUniformReductionPercent: minimumReduction(recordedPeakMw, capacityMw),
   };
 }
 
