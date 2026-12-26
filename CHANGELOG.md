@@ -78,6 +78,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Backend configuration now loads `.env` from the repository root before
+  settings modules import, with real environment variables taking precedence
+  and a missing file falling back to defaults.
 - Frontend `next` 16.4.6. `npm audit --audit-level=high` reports no high
   findings. The picomatch advisory GHSA-fc5q-39xc-vjpf was withdrawn on
   2026-11-18; the lockfile already resolved picomatch 4.0.7.

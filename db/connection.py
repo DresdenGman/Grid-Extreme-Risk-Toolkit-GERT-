@@ -2,6 +2,7 @@
 Database connection management using SQLAlchemy.
 """
 
+import env_loader  # noqa: F401 - loads the repository-root .env before settings
 import os
 from contextlib import contextmanager
 from typing import Generator

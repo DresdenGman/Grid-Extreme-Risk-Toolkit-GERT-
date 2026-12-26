@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import env_loader  # noqa: F401 - loads the repository-root .env before settings
 import os
 
 
