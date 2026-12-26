@@ -6,6 +6,10 @@ import os
 from contextlib import contextmanager
 from typing import Generator
 
+from env_file import load_env_file
+
+load_env_file()
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
