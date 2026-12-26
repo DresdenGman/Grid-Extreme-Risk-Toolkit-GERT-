@@ -18,6 +18,12 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from data.base import GridDataAdapter, GridLoadData, WeatherData
+from env_file import load_env_file
+
+# The setup guides put the ERCOT credentials in the repo-root .env. Load it
+# here too, so the standalone adapter path (data.factory) sees them without
+# importing api.config first.
+load_env_file()
 from services.region import (
     ERCOT_SYSTEM_WEATHER_POINTS,
     ERCOT_SYSTEM_WEATHER_WEIGHTS,

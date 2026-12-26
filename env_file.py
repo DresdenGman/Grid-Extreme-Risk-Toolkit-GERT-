@@ -1,7 +1,8 @@
 """Load the repo-root ``.env`` file the setup guides tell people to create.
 
 The backend reads its settings from the environment at import time
-(``api.config``, ``db.connection``, ``risk.config``), so each of those modules
+(``api.config``, ``db.connection``, ``risk.config``, ``data.ercot``), so each
+of those modules
 calls :func:`load_env_file` before reading anything. The load happens once,
 real environment variables always win over the file, and a missing file is
 not an error. Set ``GERT_ENV_FILE`` to another path to load that file
