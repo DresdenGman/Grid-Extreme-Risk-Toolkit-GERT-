@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Download, Link2, RotateCcw } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine } from 'recharts';
-import { analyzeHistory, analysisReport, historicalCases, historicalSource, reportCsv } from '@/lib/historical';
+import { analyzeHistory, analysisReport, displayedMinimumReduction, historicalCases, historicalSource, reportCsv } from '@/lib/historical';
 
 const number = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 const precise = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -69,9 +69,11 @@ export default function HistoryPage() {
         <label htmlFor="capacity" className="mt-6 block text-sm font-semibold">Assumed available capacity</label>
         <output htmlFor="capacity" className="display-serif mt-2 block text-4xl">{number(capacity)} <span className="text-lg">MW</span></output>
         <input id="capacity" type="range" min="10000" max="120000" step="250" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="mt-5 w-full accent-[#d63f00]" />
+        <PreciseAssumption label="Enter capacity (MW)" min={10000} max={120000} value={capacity} onChange={setCapacity} />
         <label htmlFor="reduction" className="mt-7 block text-sm font-semibold">Uniform load reduction</label>
-        <output htmlFor="reduction" className="display-serif mt-2 block text-4xl">{reduction.toFixed(1)}%</output>
+        <output htmlFor="reduction" className="display-serif mt-2 block text-4xl">{reduction}%</output>
         <input id="reduction" type="range" min="0" max="20" step="0.5" value={reduction} onChange={(e) => setReduction(Number(e.target.value))} className="mt-5 w-full accent-[#d63f00]" />
+        <PreciseAssumption label="Enter reduction (%)" min={0} max={20} value={reduction} onChange={setReduction} />
         <div className="mt-3 flex gap-2" role="group" aria-label="Load reduction presets">{[0, 5, 10].map((value) => <button key={value} onClick={() => setReduction(value)} aria-pressed={reduction === value} className={`flex-1 border border-black/25 py-2 text-sm ${reduction === value ? 'bg-[#f3c64d]' : 'bg-white'}`}>{value}%</button>)}</div>
         <button onClick={() => { setCapacity(selected.default_capacity_mw); setReduction(5); }} className="mt-6 flex items-center gap-2 text-sm underline underline-offset-4"><RotateCcw size={14} /> Reset assumptions</button>
         <p className="mt-6 border-t border-black/15 pt-5 text-xs leading-5 text-[#4f4e4a]">{selected.note}</p>
@@ -95,7 +97,7 @@ export default function HistoryPage() {
     <section className="grid gap-4 md:grid-cols-3" aria-label="Analysis results" aria-live="polite">
       <Metric label="Hours above assumed capacity" value={`${result.originalHoursAboveCapacity} → ${result.adjustedHoursAboveCapacity}`} note="Before → after assumed reduction, out of 72 hours" />
       <Metric label="Counterfactual gap energy" value={`${number(result.adjustedGapMwh)} MWh`} note={`Before reduction: ${number(result.originalGapMwh)} MWh. Not expected unserved energy.`} />
-      <Metric label="Reduction needed to clear the peak" value={`${result.minimumUniformReductionPercent.toFixed(2)}%`} note="Algebraic minimum at this assumed capacity; feasibility is not evaluated." />
+      <Metric label="Reduction needed to clear the peak" value={`${displayedMinimumReduction(result.recordedPeakMw, capacity).toFixed(2)}%`} note="Algebraic minimum rounded up to two decimals. Feasibility is not evaluated." />
     </section>
     <section className="border border-[#141414] bg-[#f3c64d] p-6 sm:p-8">
       <span className="technical-label">03 / Keep a reproducible record</span>
@@ -135,6 +137,36 @@ export default function HistoryPage() {
     </section>
     <details className="border border-black/20 bg-[#f7f6f2] p-5"><summary className="cursor-pointer text-sm font-semibold">Inspect all 72 hourly calculations</summary><div className="mt-5 overflow-x-auto"><table className="w-full text-left text-xs"><caption className="mb-3 text-left">{selected.title}; interval starts in America/Chicago</caption><thead><tr>{['Interval start', 'Recorded MW', 'Adjusted MW', 'Capacity MW', 'Gap MW'].map((label) => <th className="border-b border-black/20 p-2" key={label}>{label}</th>)}</tr></thead><tbody>{result.rows.map((row) => <tr key={row.timestamp}><td className="whitespace-nowrap p-2 font-mono">{row.timestamp}</td><td className="p-2">{number(row.recordedLoadMw)}</td><td className="p-2">{number(row.adjustedLoadMw)}</td><td className="p-2">{number(capacity)}</td><td className="p-2">{number(row.adjustedGapMw)}</td></tr>)}</tbody></table></div></details>
   </div>;
+}
+
+function PreciseAssumption({ label, min, max, value, onChange }: {
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+      {label}
+      <input
+        type="number"
+        inputMode="decimal"
+        min={min}
+        max={max}
+        step="any"
+        value={draft ?? value}
+        onChange={(event) => {
+          const input = event.currentTarget;
+          setDraft(input.value);
+          if (Number.isFinite(input.valueAsNumber) && input.validity.valid) onChange(input.valueAsNumber);
+        }}
+        onBlur={() => setDraft(null)}
+        className="min-h-11 w-32 max-w-full border border-black/25 bg-white px-3 py-2 tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      />
+    </label>
+  );
 }
 
 function Metric({ label, value, note }: { label: string; value: string; note: string }) {

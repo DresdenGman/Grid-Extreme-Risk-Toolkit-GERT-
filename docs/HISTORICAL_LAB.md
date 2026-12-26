@@ -102,6 +102,9 @@ The positive-part function makes gap energy piecewise linear in capacity and
 reduction. Summing hourly power gaps is a discrete integral. Exceedance hours
 count intervals with a strictly positive gap; equality has zero gap. The
 minimum reduction clears the peak algebraically under these assumptions.
+The lab displays the smallest reduction, in hundredths of a percent, that
+clears the peak. Enter that value directly in the reduction field to check it.
+Downloaded reports keep the full-precision calculation.
 
 Capacity is a user assumption, not historical capacity. The reduction is a
 counterfactual, not a measured intervention. The exercise does not establish

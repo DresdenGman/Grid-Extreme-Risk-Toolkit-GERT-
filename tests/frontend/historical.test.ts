@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeHistory, analysisReport, historicalCases, reportCsv } from '../../lib/historical';
+import { analyzeHistory, analysisReport, displayedMinimumReduction, historicalCases, reportCsv } from '../../lib/historical';
 
 describe('historical capacity analysis', () => {
   it('integrates hourly power gaps into energy with a hand-worked two-hour example', () => {
@@ -34,6 +34,20 @@ describe('historical capacity analysis', () => {
       expect(analyzeHistory(example, 120000, 5).originalGapMwh).toBe(0);
       expect(analyzeHistory(example, 120000, 5).minimumUniformReductionPercent).toBe(0);
     }
+  });
+
+  it.each(historicalCases)('shows the smallest hundredth that clears the peak for $id', (example) => {
+    const capacity = example.default_capacity_mw;
+    const { recordedPeakMw } = analyzeHistory(example, capacity, 0);
+    const displayed = displayedMinimumReduction(recordedPeakMw, capacity);
+
+    expect(analyzeHistory(example, capacity, displayed).adjustedHoursAboveCapacity).toBe(0);
+    expect(analyzeHistory(example, capacity, displayed - 0.01).adjustedHoursAboveCapacity).toBeGreaterThan(0);
+  });
+
+  it('does not round an exact hundredth up due to floating-point error', () => {
+    expect(displayedMinimumReduction(100000, 95000)).toBe(5);
+    expect(displayedMinimumReduction(100000, 100000)).toBe(0);
   });
 
   it('gap and exceedance hours cannot grow when reduction or capacity increases', () => {
