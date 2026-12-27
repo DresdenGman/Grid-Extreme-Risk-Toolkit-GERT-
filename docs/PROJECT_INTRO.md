@@ -281,7 +281,7 @@ Risk Score = f(Capacity Margin)
 Capacity Margin = Generation Capacity - P99 Load
 
 If Capacity Margin < 0: Risk Score = 100 (EXTREME)
-If Capacity Margin < 500 MW: Risk Score = 90 (HIGH)
+If Capacity Margin < 500 MW: Risk Score = 90 (EXTREME)
 If Capacity Margin < 2000 MW: Risk Score = 75 (HIGH)
 If Capacity Margin < 5000 MW: Risk Score = 40 (MODERATE)
 Otherwise: Risk Score = 0 (LOW)
@@ -319,9 +319,8 @@ Otherwise: Risk Score = 0 (LOW)
 - **Webhook** (Slack/Discord/DingTalk)
 
 **Trigger conditions**:
-- Risk level escalation (LOW → MODERATE → HIGH → EXTREME)
-- Risk score exceeds threshold (default HIGH=90, EXTREME=95)
-- Rate limiting: Maximum one alert per 15 minutes
+- The score must reach the alert threshold for its level (defaults: MODERATE 40, HIGH 75, EXTREME 90). LOW scores stay below the default threshold of 40.
+- Each region can alert again after 15 minutes by default. A higher risk level triggers an immediate alert in that region.
 
 **Code locations**:
 - `alerts/manager.py`: Alert manager

@@ -4,7 +4,6 @@ Alert manager orchestrates sending alerts through multiple channels.
 
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
 
 from alerts.channels import AlertChannel, EmailChannel, SMSChannel, WebhookChannel
 from alerts.config import AlertConfig
@@ -26,8 +25,7 @@ class AlertManager:
     def __init__(self, config: AlertConfig):
         self.config = config
         self.channels: list[AlertChannel] = []
-        self.last_alert_time: Optional[datetime] = None
-        self.last_alert_level: Optional[RiskLevel] = None
+        self.last_alerts: dict[str, tuple[datetime, RiskLevel]] = {}
 
         # Initialize channels based on config
         if config.email_enabled and config.smtp_host:
@@ -61,7 +59,7 @@ class AlertManager:
             )
 
     def should_send_alert(
-        self, risk_level: RiskLevel, risk_score: float
+        self, risk_level: RiskLevel, risk_score: float, region: str
     ) -> tuple[bool, str]:
         """
         Determine if an alert should be sent.
@@ -73,29 +71,21 @@ class AlertManager:
         if not self.config.should_alert(risk_level, risk_score):
             return False, "Risk below threshold"
 
-        # Check rate limiting
-        if self.last_alert_time:
-            time_since_last = datetime.now() - self.last_alert_time
-            if time_since_last < timedelta(
-                minutes=self.config.min_alert_interval_minutes
-            ):
-                return False, f"Rate limited (last alert {time_since_last.seconds // 60} min ago)"
-
-        # Check if level escalated (always alert on escalation)
-        if self.last_alert_level:
+        last_alert = self.last_alerts.get(region)
+        if last_alert:
+            last_time, last_level = last_alert
             level_order = {
                 RiskLevel.LOW: 0,
                 RiskLevel.MODERATE: 1,
                 RiskLevel.HIGH: 2,
                 RiskLevel.EXTREME: 3,
             }
-            if level_order[risk_level] > level_order[self.last_alert_level]:
+            if level_order[risk_level] > level_order[last_level]:
                 return True, "Risk level escalated"
 
-        # If same level, check if score increased significantly
-        if self.last_alert_level == risk_level:
-            # Only alert if score increased by more than 5 points
-            return False, "Same risk level, no significant change"
+            time_since_last = datetime.now() - last_time
+            if time_since_last < timedelta(minutes=self.config.min_alert_interval_minutes):
+                return False, f"Rate limited (last alert {time_since_last.seconds // 60} min ago)"
 
         return True, "Threshold breached"
 
@@ -114,7 +104,7 @@ class AlertManager:
         Returns:
             Dict mapping channel names to success status
         """
-        should_send, reason = self.should_send_alert(risk_level, risk_score)
+        should_send, reason = self.should_send_alert(risk_level, risk_score, region)
         if not should_send:
             logger.info(f"Alert not sent: {reason}")
             return {}
@@ -148,8 +138,7 @@ class AlertManager:
 
         # Update last alert time
         if any(results.values()):
-            self.last_alert_time = datetime.now()
-            self.last_alert_level = risk_level
+            self.last_alerts[region] = (datetime.now(), risk_level)
 
         return results
 
