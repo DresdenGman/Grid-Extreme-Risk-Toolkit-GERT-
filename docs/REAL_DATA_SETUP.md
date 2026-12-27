@@ -64,9 +64,9 @@ Configure in `.env` file:
 ```bash
 # Alert thresholds (risk score)
 ALERT_LOW_THRESHOLD=40.0
-ALERT_MODERATE_THRESHOLD=75.0
-ALERT_HIGH_THRESHOLD=90.0
-ALERT_EXTREME_THRESHOLD=95.0
+ALERT_MODERATE_THRESHOLD=40.0
+ALERT_HIGH_THRESHOLD=75.0
+ALERT_EXTREME_THRESHOLD=90.0
 
 # Minimum alert interval (minutes, prevent spam)
 ALERT_MIN_INTERVAL_MINUTES=15
@@ -95,19 +95,21 @@ WEBHOOK_SECRET=optional_secret
 
 ### Alert Trigger Conditions
 
-The system will send alerts in the following situations:
-1. **Risk Level Escalation**: LOW → MODERATE → HIGH → EXTREME
-2. **Risk Score Exceeds Threshold**: Reaches configured threshold (default HIGH=90, EXTREME=95)
-3. **Spam Prevention**: Maximum one alert per 15 minutes for the same risk level
+Alerts require an enabled channel and a score at or above the configured threshold
+for the risk level. By default, LOW scores are below 40 and do not trigger alerts.
+
+Each region has its own timer. After a successful alert, the same or a lower level
+can alert again after `ALERT_MIN_INTERVAL_MINUTES` (default: 15 minutes).
+A higher level triggers an alert immediately and restarts the timer on success.
 
 ### Alert Content Example
 
 **Email/SMS**:
 ```
-GERT Risk Alert - HIGH Risk Detected
+GERT Risk Alert - EXTREME Risk Detected
 
 Region: ERCOT_NORTH
-Risk Level: HIGH
+Risk Level: EXTREME
 Risk Score: 92.5/100
 
 Load Forecast:
