@@ -153,8 +153,7 @@ def ingest(inbox: Path, ledger: Ledger, state_path: Path, now: datetime) -> list
 
 
 def leaderboard(rows: Sequence[Any], bucket: str, min_targets: int = 24) -> list[dict[str, Any]]:
-    """Rank every issuer by mean quantile score over the target hours that
-    *all* ranked issuers forecast (common support makes scores comparable)."""
+    """Rank issuers on the required quantiles over the hours they all forecast."""
     per_model: dict[tuple[str, str], dict[str, dict[float, float]]] = {}
     observed: dict[str, float] = {}
     for r in rows:
@@ -171,16 +170,15 @@ def leaderboard(rows: Sequence[Any], bucket: str, min_targets: int = 24) -> list
     if not eligible:
         return []
     common = set.intersection(*(set(v) for v in eligible.values()))
+    levels = sorted(required)
     board: list[dict[str, Any]] = []
     for (issuer, model_id), targets in eligible.items():
         scores = []
         hits99 = []
         for t in sorted(common):
             q = targets[t]
-            levels = sorted(q)
-            scores.append(quantile_score(levels, [q[l] for l in levels], observed[t]))
-            top = max(levels)
-            hits99.append(observed[t] <= q[top])
+            scores.append(quantile_score(levels, [q[level] for level in levels], observed[t]))
+            hits99.append(observed[t] <= q[0.99])
         board.append(
             {
                 "issuer": issuer,
