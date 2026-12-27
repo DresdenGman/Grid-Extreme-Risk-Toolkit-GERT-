@@ -51,7 +51,8 @@ class PredictionRecord(Base):
     # Metadata
     model_version = Column(String(50), nullable=False)
     backend_type = Column(String(50), nullable=False)
-    data_source = Column(String(20), nullable=True)  # 'real_time' or 'simulated'
+    # Load provenance, e.g. 'official_live', 'estimated_fallback', 'live_load_unavailable' (21 chars).
+    data_source = Column(String(50), nullable=True)
     real_load_mw = Column(Float, nullable=True)  # If real data was available
     
     # Additional diagnostics (JSON)

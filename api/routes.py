@@ -31,7 +31,7 @@ from api.schemas import (
     ScenarioRequest,
     ScenarioResponse,
     TimePoint,
-    WeatherFeatures,
+    LiveWeatherOut,
 )
 from risk.scoring import RiskScorer
 from services.region import REGION_COORDS
@@ -167,7 +167,7 @@ async def model_evidence(request: Request):
         ) from exc
 
 
-@router.get("/weather/live", response_model=WeatherFeatures)
+@router.get("/weather/live", response_model=LiveWeatherOut)
 @limiter.limit("20/minute")
 async def get_live_weather(region: str, request: Request):
     """Fetch live weather data for a region."""
@@ -187,10 +187,11 @@ async def get_live_weather(region: str, request: Request):
 
         adapter = get_data_adapter(region)
         weather_data = await adapter.fetch_weather(region)
-        result = WeatherFeatures(
+        result = LiveWeatherOut(
             temperature=weather_data.temperature,
             wind_speed=weather_data.wind_speed,
             solar_irradiance=weather_data.solar_irradiance,
+            data_source="estimated_fallback" if weather_data.source == "estimated_fallback" else None,
         )
         weather_cache.set(cache_key, result, ttl_seconds=60)
         return result
@@ -211,14 +212,19 @@ async def get_live_weather(region: str, request: Request):
                 resp.raise_for_status()
                 data = resp.json()
                 current = data.get("current", {})
-                return WeatherFeatures(
+                return LiveWeatherOut(
                     temperature=current.get("temperature_2m", 25.0),
                     wind_speed=current.get("wind_speed_10m", 5.0),
                     solar_irradiance=current.get("direct_normal_irradiance", 500.0),
                 )
         except Exception as fallback_error:
             logger.error(f"Weather API Failed: {fallback_error}")
-            return WeatherFeatures(temperature=20.0, wind_speed=10.0, solar_irradiance=600.0)
+            return LiveWeatherOut(
+                temperature=20.0,
+                wind_speed=10.0,
+                solar_irradiance=600.0,
+                data_source="estimated_fallback",
+            )
 
 
 @router.get("/load/current")
