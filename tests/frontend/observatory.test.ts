@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { fanRows, formatProbability, gateCounts, loadObservatory, tightestHours, type AdequacyHour, type GateDecision } from '../../lib/observatory';
+import { dataAge, fanRows, formatProbability, gateCounts, loadObservatory, tightestHours, type AdequacyHour, type GateDecision } from '../../lib/observatory';
 
 describe('observatory artifacts', () => {
+  it('formats age boundaries and flags only data older than 12 hours', () => {
+    const now = Date.parse('2026-12-27T12:00:00Z');
+    const ago = (ms: number) => new Date(now - ms).toISOString();
+    expect(dataAge(ago(-1), now)).toEqual({ label: '0 min ago', stale: false });
+    expect(dataAge('invalid', now)).toEqual({ label: 'age unknown', stale: false });
+    expect(dataAge(ago(59 * 60000), now).label).toBe('59 min ago');
+    expect(dataAge(ago(60 * 60000), now).label).toBe('1 h ago');
+    expect(dataAge(ago(12 * 3600000), now).stale).toBe(false);
+    expect(dataAge(ago(12 * 3600000 + 1), now).stale).toBe(true);
+    expect(dataAge(ago(48 * 3600000 - 1), now).label).toBe('47 h ago');
+    expect(dataAge(ago(48 * 3600000), now).label).toBe('2 d ago');
+  });
   it('builds fan-chart bands from published quantiles', () => {
     const [row] = fanRows([{ target_time: '2026-12-12T18:00:00Z', official_mw: 50000, gert_q50: 50200, gert_q90: 52000, gert_q99: 54000 }]);
     expect(row.official).toBe(50000);
