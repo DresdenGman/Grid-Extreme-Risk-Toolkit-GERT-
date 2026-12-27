@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-27T06:35:40Z",
+ "generated_at": "2026-12-27T13:59:08Z",
  "observation_policy": "first",
  "rows": [
   {
@@ -7,10 +7,10 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "0-6h",
    "tau": 0.5,
-   "n": 24,
-   "coverage": 0.4166666666666667,
-   "coverage_error": -0.08333333333333331,
-   "mean_pinball": 563.538041666667,
+   "n": 36,
+   "coverage": 0.5,
+   "coverage_error": 0.0,
+   "mean_pinball": 422.22665277777804,
    "longest_exceedance_run": 5
   },
   {
@@ -18,21 +18,32 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "24-48h",
    "tau": 0.5,
-   "n": 10,
-   "coverage": 0.2,
-   "coverage_error": -0.3,
-   "mean_pinball": 780.9869999999995,
+   "n": 16,
+   "coverage": 0.25,
+   "coverage_error": -0.25,
+   "mean_pinball": 567.2609374999997,
    "longest_exceedance_run": 6
+  },
+  {
+   "issuer": "ercot-official",
+   "model_id": "np3-561-cd-seven-day",
+   "bucket": "48-96h",
+   "tau": 0.5,
+   "n": 3,
+   "coverage": 0.3333333333333333,
+   "coverage_error": -0.16666666666666669,
+   "mean_pinball": 321.3900000000006,
+   "longest_exceedance_run": 2
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "6-24h",
    "tau": 0.5,
-   "n": 15,
-   "coverage": 0.26666666666666666,
-   "coverage_error": -0.23333333333333334,
-   "mean_pinball": 795.6509000000003,
+   "n": 22,
+   "coverage": 0.3181818181818182,
+   "coverage_error": -0.18181818181818182,
+   "mean_pinball": 615.1702045454548,
    "longest_exceedance_run": 11
   }
  ]
