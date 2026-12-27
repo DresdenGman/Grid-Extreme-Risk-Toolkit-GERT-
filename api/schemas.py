@@ -14,6 +14,13 @@ class WeatherFeatures(BaseModel):
     solar_irradiance: float = Field(..., description="Solar irradiance in W/m^2")
 
 
+class LiveWeatherOut(WeatherFeatures):
+    data_source: str | None = Field(
+        None,
+        description="Set to 'estimated_fallback' when the weather values are estimates; omitted otherwise.",
+    )
+
+
 class PredictRequest(BaseModel):
     region: str = Field(..., json_schema_extra={"example": "ERCOT_SYSTEM"})
     date: datetime

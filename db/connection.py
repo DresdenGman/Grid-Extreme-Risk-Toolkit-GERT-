@@ -54,9 +54,23 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def _widen_predictions_data_source() -> None:
+    """create_all does not alter existing tables; widen predictions.data_source on PostgreSQL."""
+    if engine.dialect.name != "postgresql":
+        return
+    from sqlalchemy import inspect, text
+
+    columns = {c["name"]: c for c in inspect(engine).get_columns("predictions")}
+    length = getattr(columns.get("data_source", {}).get("type"), "length", None)
+    if length is not None and length < 50:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE predictions ALTER COLUMN data_source TYPE VARCHAR(50)"))
+
+
 def init_db():
     """Initialize database tables (create if not exist)."""
     Base.metadata.create_all(bind=engine)
+    _widen_predictions_data_source()
 
 
 @contextmanager
