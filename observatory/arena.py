@@ -35,9 +35,10 @@ import hashlib
 import json
 import math
 import re
+import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
 from observatory.ledger import Forecast, Ledger
@@ -49,6 +50,48 @@ REQUIRED_LEVELS = ("0.5", "0.9", "0.95", "0.99")
 REGIONS = ("ERCOT_SYSTEM",)
 MAX_TARGETS = 400
 MAX_HORIZON_H = 168
+INBOX = "arena/inbox"
+KEEP_FILE = ".gitkeep"
+
+
+def is_submission_name(name: str) -> bool:
+    """Shared by ingest() and the PR check: a submission is a *.json file."""
+    return name.endswith(".json")
+
+
+def submission_files(inbox: Path) -> list[Path]:
+    """The submissions ingest() reads: *.json files directly in the inbox."""
+    if not inbox.is_dir():
+        return []
+    return sorted(p for p in inbox.iterdir() if p.is_file() and is_submission_name(p.name))
+
+
+def inbox_problem(path: str) -> str | None:
+    """Why a repository path under arena/inbox/ would never be ingested, or None."""
+    posix = path.replace("\\", "/")
+    if not posix.startswith(INBOX + "/"):
+        return None
+    rest = posix[len(INBOX) + 1:]
+    if "/" in rest or not is_submission_name(rest):
+        return (
+            f"{path}: REJECTED - not a submission the observatory reads; put the file "
+            f"directly in {INBOX}/ with a .json name such as lonestar-20261212T0600Z.json"
+        )
+    return None
+
+
+def changed_inbox_paths(base: str) -> list[str]:
+    """Paths added, changed or renamed under arena/inbox/ since git ref ``base``.
+
+    Uses ``git diff -z`` so names with spaces or newlines arrive intact.
+    """
+    out = subprocess.run(
+        ["git", "diff", "-z", "--name-only", "--diff-filter=ACMR", f"{base}...HEAD", "--", INBOX],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return [p for p in out.split("\0") if p and p != f"{INBOX}/{KEEP_FILE}"]
 
 
 @dataclass
@@ -115,7 +158,7 @@ def ingest(inbox: Path, ledger: Ledger, state_path: Path, now: datetime) -> list
     state = json.loads(state_path.read_text()) if state_path.exists() else {"ingested": []}
     done = set(state["ingested"])
     reports: list[IngestReport] = []
-    for path in sorted(inbox.glob("*.json")) if inbox.exists() else []:
+    for path in submission_files(inbox):
         raw = path.read_bytes()
         digest = hashlib.sha256(raw).hexdigest()
         if digest in done:
@@ -207,17 +250,29 @@ def main(argv: list[str] | None = None) -> int:
     """
     import argparse
     import os
-    import sys
 
     from observatory.timeutil import utc_now
 
     parser = argparse.ArgumentParser(description="Validate GERT arena submissions")
-    parser.add_argument("files", nargs="+")
+    parser.add_argument("files", nargs="*")
+    parser.add_argument(
+        "--changed",
+        metavar="BASE",
+        help="check every file added, changed or renamed under arena/inbox/ since git ref BASE",
+    )
     args = parser.parse_args(argv)
+    names = changed_inbox_paths(args.changed) if args.changed is not None else args.files
     now = utc_now()
     failed = 0
     lines: list[str] = []
-    for name in args.files:
+    if not names:
+        lines.append("no submissions changed")
+    for name in names:
+        problem = inbox_problem(name)
+        if problem is not None:
+            lines.append(problem)
+            failed += 1
+            continue
         try:
             payload = json.loads(Path(name).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:

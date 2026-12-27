@@ -7,7 +7,10 @@ them all with the same gates (`observatory/gate_spec.json`).
 ## Submit
 
 1. Fork the repository and add one JSON file to `arena/inbox/`, named
-   `<team>-<issued_at>.json` (see `arena/examples/example-submission.json`).
+   `<team>-<issued>.json`, directly in that folder (not in a subfolder), where
+   `<issued>` is `issued_at` without colons, for example
+   `lonestar-20261212T0600Z.json` (see `arena/examples/example-submission.json`).
+   The check fails for any other file under `arena/inbox/` except `.gitkeep`.
 2. Open a pull request. The **Arena check** workflow validates the file.
 3. After merge, the next observatory cycle writes your forecasts to the
    ledger. Each forecast is stamped with the ingestion time. Any target hour
@@ -27,7 +30,7 @@ Rules:
 ## Your first entry in 5 minutes
 
 1. Copy `arena/examples/example-submission.json` to
-   `arena/inbox/<team>-<issued_at>.json` and put your own team, model and
+   `arena/inbox/<team>-<issued>.json` and put your own team, model and
    forecasts in it.
 2. Check it before you push: `python -m observatory.arena arena/inbox/<your-file>.json`
    prints how many hours are accepted, how many are refused because the

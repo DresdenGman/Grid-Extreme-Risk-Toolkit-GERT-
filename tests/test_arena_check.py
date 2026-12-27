@@ -66,3 +66,26 @@ def test_summary_names_schema_error_fields_and_rejects(tmp_path, monkeypatch, ca
     assert "REJECTED - 0 hour(s) accepted" in out
     assert "team must be a lowercase slug" in out
     assert "region must be one of" in out
+
+
+def test_check_refuses_files_the_observatory_never_reads(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    issued = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+    payload = _submission(issued, [issued + timedelta(hours=5)])
+    (tmp_path / "arena" / "inbox" / "lonestar").mkdir(parents=True)
+    nested = tmp_path / "arena" / "inbox" / "lonestar" / "a.json"
+    nested.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert main(["arena/inbox/lonestar/a.json"]) == 1
+    assert "directly in arena/inbox/" in capsys.readouterr().out
+
+    wrong_ext = tmp_path / "arena" / "inbox" / "a.txt"
+    wrong_ext.write_text(json.dumps(payload), encoding="utf-8")
+    assert main(["arena/inbox/a.txt"]) == 1
+    assert "directly in arena/inbox/" in capsys.readouterr().out
+
+    valid = tmp_path / "arena" / "inbox" / "lonestar-20261212T0600Z.json"
+    valid.write_text(json.dumps(payload), encoding="utf-8")
+    assert main(["arena/inbox/lonestar-20261212T0600Z.json"]) == 0
+    assert "OK - 1 hour(s) accepted" in capsys.readouterr().out
