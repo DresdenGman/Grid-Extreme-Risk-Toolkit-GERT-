@@ -174,5 +174,21 @@
    "Supply-side figures rest on stated assumptions; this is research decision support, not an ERCOT notice."
   ],
   "sha256": "0610012c621bad81c61b66fdfd7a693027c9e2d1bf4262f24205c822e4909df9"
+ },
+ {
+  "issued_at": "2026-12-27T22:39:57Z",
+  "level": "LOW",
+  "p_any_below_2500": 0.0,
+  "p_any_shortfall": 0.0,
+  "tightest_hour": null,
+  "gate": "undecided",
+  "text": [
+   "Seven-day outlook level: LOW.",
+   "Chance that the reserve margin drops below 2,500 MW at least once: <0.1%; chance of any supply shortfall: <0.1%.",
+   "Highest official forecast: 60,727 MW (Mon Dec 28, hour ending 8 AM CST); GERT's 1-in-100 upper bound for that hour is 60,727 MW.",
+   "Model status: calibration not yet demonstrated on the live ledger (gate undecided); numbers are provisional.",
+   "Supply-side figures rest on stated assumptions; this is research decision support, not an ERCOT notice."
+  ],
+  "sha256": "7a86f574a1ea0285f9ee884dd3843531f169e27233b240e2b3d476d7a2624eae"
  }
 ]

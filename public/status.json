@@ -1,17 +1,17 @@
 {
- "generated_at": "2026-12-27T13:59:08Z",
+ "generated_at": "2026-12-27T22:39:57Z",
  "ledger": {
-  "records": 345,
-  "head": "6133f698d09e474df19de4f419853b20e75b8f7ef31f49b47dcb176510687889",
+  "records": 361,
+  "head": "467f3aeae824785c1b86be334ed0c9e5b557f0bf736149728ae550618a4a461e",
   "records_by_kind": {
    "gate_spec": 1,
    "observation": 168,
-   "forecast": 165,
-   "bulletin": 11
+   "forecast": 180,
+   "bulletin": 12
   }
  },
  "this_cycle": {
-  "observations_written": 24,
+  "observations_written": 0,
   "tracker_updates": 0,
   "forecasts_written": 15,
   "arena": [],
