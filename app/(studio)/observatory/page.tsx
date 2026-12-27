@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowUpRight, Hash, Radio, Scale, Swords, TimerReset } from 'lucide-react';
 import {
+  dataAge,
   fanRows,
   formatProbability,
   gateCounts,
@@ -16,7 +17,7 @@ import {
 const ARENA_URL = `${OBSERVATORY_REPO_URL}/tree/main/arena`;
 
 function when(iso?: string) {
-  if (!iso) return '—';
+  if (!iso || !Number.isFinite(Date.parse(iso))) return '—';
   return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
@@ -38,6 +39,7 @@ export default function ObservatoryPage() {
   }
 
   const { status, forecast, adequacy, gates, leaderboard, bulletin, hindcast } = data;
+  const age = dataAge(status?.generated_at, Date.now());
   const rows = forecast ? fanRows(forecast.hours) : [];
   const gert = gates?.results.find((result) => result.issuer === 'gert');
   const counts = gert ? gateCounts(gert.decisions) : null;
@@ -59,7 +61,12 @@ export default function ObservatoryPage() {
         </p>
         {status ? (
           <dl className="mt-6 grid gap-3 text-xs sm:grid-cols-4">
-            <div className="border border-black/25 p-3"><dt className="technical-label text-[#6d6b66]">Last cycle</dt><dd className="mt-1 font-mono">{when(status.generated_at)}</dd></div>
+            <div className="border border-black/25 p-3">
+              <dt className="technical-label text-[#6d6b66]">Last cycle</dt>
+              <dd className="mt-1 font-mono">{when(status.generated_at)} · {age.label}</dd>
+              {age.stale && <dd className="mt-1 inline-block bg-amber-100 px-2 py-1 text-amber-900">Stale</dd>}
+              {OBSERVATORY_BASE === '/observatory' && <dd className="mt-1 block bg-amber-100 px-2 py-1 text-amber-900">Local copy, not live</dd>}
+            </div>
             <div className="border border-black/25 p-3"><dt className="technical-label text-[#6d6b66]">Ledger records</dt><dd className="mt-1 font-mono">{status.ledger.records.toLocaleString('en-US')}</dd></div>
             <div className="border border-black/25 p-3"><dt className="technical-label text-[#6d6b66]">Chain head</dt><dd className="mt-1 flex items-center gap-1 font-mono"><Hash size={12} />{status.ledger.head.slice(0, 16)}</dd></div>
             <div className="border border-black/25 p-3"><dt className="technical-label text-[#6d6b66]">Calibration gate</dt><dd className="mt-1 font-mono uppercase">{status.gate_overall}</dd></div>

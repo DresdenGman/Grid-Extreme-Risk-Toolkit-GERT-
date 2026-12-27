@@ -97,6 +97,16 @@ export async function loadObservatory(
   return Object.fromEntries(entries) as ObservatoryData;
 }
 
+export function dataAge(timestamp: string | undefined, now: number): { label: string; stale: boolean } {
+  const time = timestamp ? Date.parse(timestamp) : NaN;
+  if (!Number.isFinite(time) || !Number.isFinite(now)) return { label: 'age unknown', stale: false };
+  const elapsed = Math.max(0, now - time);
+  const minutes = Math.floor(elapsed / 60000);
+  const hours = Math.floor(minutes / 60);
+  const label = minutes < 60 ? `${minutes} min ago` : hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
+  return { label, stale: elapsed > 12 * 60 * 60 * 1000 };
+}
+
 export type FanRow = {
   label: string;
   official: number;
