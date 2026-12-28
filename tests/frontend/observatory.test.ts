@@ -48,5 +48,14 @@ describe('observatory artifacts', () => {
     expect(data.status?.ledger.records).toBe(1);
     expect(data.forecast).toBeNull();
     expect(data.gates).toBeNull();
+    expect(data.unreadable).toEqual([]);
+  });
+
+  it('separates a file that cannot be parsed from a missing one', async () => {
+    const fakeFetch = (async (url: string) =>
+      url.endsWith('gates.json') ? new Response('{"estimate": NaN}') : new Response('missing', { status: 404 })) as typeof fetch;
+    const data = await loadObservatory(fakeFetch, '/observatory');
+    expect(data.gates).toBeNull();
+    expect(data.unreadable).toEqual(['gates']);
   });
 });

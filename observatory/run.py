@@ -324,15 +324,22 @@ def score_and_publish(ledger: Ledger, public: Path, spec: dict[str, Any], spec_h
 
 def _write(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=1, default=_json_default) + "\n")
+    path.write_text(json.dumps(_jsonable(payload), indent=1, allow_nan=False) + "\n")
 
 
-def _json_default(value: Any) -> Any:
-    if isinstance(value, (np.floating,)):
-        return float(value)
-    if isinstance(value, (np.integer,)):
+def _jsonable(value: Any) -> Any:
+    """Plain JSON values, with null for a number that does not exist yet.
+
+    NaN is not valid JSON, and a browser rejects the whole file for one."""
+    if isinstance(value, dict):
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, np.integer):
         return int(value)
-    raise TypeError(type(value))
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    return value
 
 
 def ensure_gate_spec(ledger: Ledger, spec: dict[str, Any], spec_hash: str, now: datetime) -> None:
