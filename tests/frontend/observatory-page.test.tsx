@@ -34,3 +34,43 @@ describe('observatory data provenance', () => {
     expect(Boolean(screen.queryByText('Local copy, not live'))).toBe(local);
   });
 });
+
+describe('observatory gate section', () => {
+  const decision = {
+    status: 'undecided', cs_lower: 0, cs_upper: 1, band: [0.45, 0.55], n_blocks: 0, bucket: '24-48h',
+  };
+
+  async function renderWithGates(body: string) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('gates.json')
+      ? new Response(body)
+      : new Response(null, { status: 404 })));
+    vi.resetModules();
+    const { default: Page } = await import('../../app/(studio)/observatory/page');
+    render(<Page />);
+    await screen.findByText('A gate that never closes the window.');
+  }
+
+  it('shows a dash for an estimate that does not exist yet', async () => {
+    await renderWithGates(JSON.stringify({
+      spec_version: '2.0',
+      spec_sha256: 'abc',
+      results: [{
+        issuer: 'gert',
+        model_id: 'model',
+        overall: 'undecided',
+        decisions: [
+          { ...decision, name: 'coverage q50', estimate: null, n_hours: 0 },
+          { ...decision, name: 'coverage q90', estimate: 0.875, n_hours: 8 },
+        ],
+      }],
+    }));
+    const observed = (name: string) => screen.getByText(name).closest('tr')?.children[2].textContent;
+    expect(observed('coverage q50')).toBe('—');
+    expect(observed('coverage q90')).toBe('0.875');
+  });
+
+  it('says so when gates.json cannot be parsed', async () => {
+    await renderWithGates('{"results": [{"estimate": NaN}]}');
+    expect(screen.getByRole('alert')).toHaveTextContent('gates.json was found but could not be read');
+  });
+});
