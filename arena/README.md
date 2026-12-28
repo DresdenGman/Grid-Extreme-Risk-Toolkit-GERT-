@@ -39,6 +39,11 @@ Rules:
 
 ## How you are scored
 
+The leaderboard ranks all entrants on P50, P90, P95 and P99. The ledger
+records extra levels such as P99.9, but they do not affect the ranking.
+The coverage column shows the fraction of common hours when observed load
+was at or below the P99 forecast.
+
 Scores are computed from the ledger alone (`observatory/scoring.py`):
 
 - The mean quantile score (pinball loss) on the target hours that every ranked

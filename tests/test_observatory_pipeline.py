@@ -218,6 +218,25 @@ def test_leaderboard_ranks_on_common_support(tmp_path):
     assert [e["issuer"] for e in board] == ["sharp", "vague"]
 
 
+def test_leaderboard_ignores_extra_quantiles():
+    target = T0 + timedelta(hours=25)
+    required = {0.5: 50000, 0.9: 52000, 0.95: 53000, 0.99: 55000}
+    forecasts = [
+        Forecast("baseline", "m", "ERCOT_SYSTEM", T0, target, {**required, 0.5: 51000}),
+        Forecast("gert", "m", "ERCOT_SYSTEM", T0, target, {**required, 0.999: 56000}),
+    ]
+    # The observation exceeds P99 but falls below P99.9.
+    rows = join([f.to_record(T0) for f in forecasts], {iso(target): 55500.0})
+    assert any(row.tau == 0.999 for row in rows)
+    without_extra = [row for row in rows if row.tau != 0.999]
+    board = arena.leaderboard(rows, "24-48h", min_targets=1)
+    assert board == arena.leaderboard(without_extra, "24-48h", min_targets=1)
+    assert board[1]["issuer"] == "gert"
+    assert board[1]["rank"] == 2
+    assert board[1]["mean_quantile_score"] == 2192.5
+    assert board[1]["top_quantile_coverage"] == 0.0
+
+
 # -- bulletin --------------------------------------------------------------
 def test_bulletin_and_feed(tmp_path):
     adequacy_payload = {"window": {"p_any_below_eea_like_2500": 0.07, "p_any_shortfall": 0.004, "tightest_hour": iso(T0)},
