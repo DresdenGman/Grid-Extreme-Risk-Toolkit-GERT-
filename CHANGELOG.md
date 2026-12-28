@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - The backend now loads the repo-root `.env` file the setup guides ask for, before `api.config`, `db.connection` and `risk.config` read their settings. Real environment variables win over the file, a missing file is not an error, and the test suite loads no `.env` at all. Fixes #57.
+- `gates.json` now holds `null` instead of the invalid `NaN` for a gate estimate that does not exist yet, and so does every other file `observatory/run.py` publishes. `/observatory` shows a dash for it, and says so when `gates.json` cannot be read instead of dropping the section. Fixes #56.
 
 ### Added
 

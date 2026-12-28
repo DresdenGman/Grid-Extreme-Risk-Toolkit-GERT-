@@ -33,7 +33,8 @@ export type AdequacyHour = {
 export type GateDecision = {
   name: string;
   status: 'pass' | 'fail' | 'undecided';
-  estimate: number;
+  /** null until the first hour, or the first complete block, has been scored. */
+  estimate: number | null;
   cs_lower: number;
   cs_upper: number;
   band: [number, number];
@@ -67,9 +68,13 @@ export type ObservatoryData = {
   };
   bulletin: null | { issued_at: string; level: string; text: string[] };
   hindcast: null | { cases: { case_id: string; title: string; sample?: string; summary?: Record<string, number>; error?: string }[] };
+  /** Artifacts that were served but are not valid JSON. A missing file is only null. */
+  unreadable: Artifact[];
 };
 
-const FILES: Record<keyof ObservatoryData, string> = {
+type Artifact = Exclude<keyof ObservatoryData, 'unreadable'>;
+
+const FILES: Record<Artifact, string> = {
   status: 'status.json',
   forecast: 'forecast.json',
   adequacy: 'adequacy.json',
@@ -83,18 +88,26 @@ export async function loadObservatory(
   fetchImpl: typeof fetch = fetch,
   base: string = OBSERVATORY_BASE,
 ): Promise<ObservatoryData> {
+  const unreadable: Artifact[] = [];
   const entries = await Promise.all(
-    (Object.keys(FILES) as (keyof ObservatoryData)[]).map(async (key) => {
+    (Object.keys(FILES) as Artifact[]).map(async (key) => {
+      let body: string;
       try {
         const response = await fetchImpl(`${base}/${FILES[key]}`, { cache: 'no-store' });
         if (!response.ok) return [key, null] as const;
-        return [key, await response.json()] as const;
+        body = await response.text();
       } catch {
+        return [key, null] as const;
+      }
+      try {
+        return [key, JSON.parse(body)] as const;
+      } catch {
+        unreadable.push(key);
         return [key, null] as const;
       }
     }),
   );
-  return Object.fromEntries(entries) as ObservatoryData;
+  return { ...Object.fromEntries(entries), unreadable } as ObservatoryData;
 }
 
 export function dataAge(timestamp: string | undefined, now: number): { label: string; stale: boolean } {

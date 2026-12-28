@@ -269,9 +269,18 @@ def test_cycle_end_to_end(tmp_path):
     scores = json.loads((public / "scores.json").read_text())["rows"]
     assert any(r["issuer"] == "gert" and r["n"] > 0 for r in scores)
     gate = json.loads((public / "gates.json").read_text())["results"][0]
+    assert any(d["n_hours"] == 0 and d["estimate"] is None for d in gate["decisions"])
+    for path in public.rglob("*.json"):
+        json.loads(path.read_text(), parse_constant=lambda name, path=path: pytest.fail(f"{name} in {path.name}"))
     assert gate["overall"] == "undecided"  # one day of data decides nothing
     assert second["snapshot_integrity_errors"] == []
     assert run.main(["verify", "--data", str(data)]) == 0
+
+
+def test_published_json_has_null_for_values_that_do_not_exist(tmp_path):
+    path = tmp_path / "gates.json"
+    run._write(path, {"a": float("nan"), "b": [np.float64("nan"), np.float64(0.5), np.int64(3)], "c": {"d": (float("inf"), 1.5, "NaN")}})
+    assert json.loads(path.read_text()) == {"a": None, "b": [None, 0.5, 3], "c": {"d": [None, 1.5, "NaN"]}}
 
 
 def test_late_scheduled_run_issues_once_per_slot(tmp_path):
