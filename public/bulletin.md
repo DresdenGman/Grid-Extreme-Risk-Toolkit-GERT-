@@ -1,10 +1,10 @@
-# GERT tail-risk bulletin -- 2026-12-27T22:39:57Z
+# GERT tail-risk bulletin -- 2026-12-28T07:25:14Z
 
 Seven-day outlook level: LOW.
 
 Chance that the reserve margin drops below 2,500 MW at least once: <0.1%; chance of any supply shortfall: <0.1%.
 
-Highest official forecast: 60,727 MW (Mon Dec 28, hour ending 8 AM CST); GERT's 1-in-100 upper bound for that hour is 60,727 MW.
+Highest official forecast: 60,609 MW (Mon Dec 28, hour ending 8 AM CST); GERT's 1-in-100 upper bound for that hour is 60,609 MW.
 
 Model status: calibration not yet demonstrated on the live ledger (gate undecided); numbers are provisional.
 
