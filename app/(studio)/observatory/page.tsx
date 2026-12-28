@@ -181,7 +181,7 @@ export default function ObservatoryPage() {
         <h2 id="arena-heading" className="display-serif mt-3 text-4xl">Same ledger. Same referee. Anyone can enter.</h2>
         {board.length ? (
           <table className="mt-4 w-full text-left text-xs">
-            <thead className="technical-label text-[#6d6b66]"><tr><th className="py-2">Rank</th><th>Issuer</th><th>Model</th><th>Common hours</th><th>Quantile score</th><th>Top-quantile coverage</th></tr></thead>
+            <thead className="technical-label text-[#6d6b66]"><tr><th className="py-2">Rank</th><th>Issuer</th><th>Model</th><th>Common hours</th><th>Quantile score</th><th>P99 coverage</th></tr></thead>
             <tbody className="font-mono">
               {board.map((entry) => (
                 <tr key={`${entry.issuer}-${entry.model_id}`} className="border-t border-black/10"><td className="py-2">{entry.rank}</td><td>{entry.issuer}</td><td>{entry.model_id}</td><td>{entry.common_targets}</td><td>{entry.mean_quantile_score ?? '—'}</td><td>{entry.top_quantile_coverage ?? '—'}</td></tr>
