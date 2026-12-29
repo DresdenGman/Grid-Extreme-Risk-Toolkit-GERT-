@@ -224,14 +224,24 @@ class ERCOTAdapter(GridDataAdapter):
         )
 
     @classmethod
-    def _latest_total_mw(cls, payload: dict[str, Any]) -> float:
-        """Extract a positive system total from an NP6-346-CD response."""
+    def _latest_total_observation(
+        cls, payload: dict[str, Any]
+    ) -> tuple[float, tuple[date, int, int] | None]:
+        """Return (positive system total, operating hour key) from an NP6-346-CD response.
+
+        The key is None only when no positive row carries a parseable operating
+        day and hour; in that case the first positive value is returned.
+        """
         records = cls._records(payload)
         if not records:
             raise ValueError("ERCOT load response contained no records")
 
-        # API sorting is requested newest-first.  Still walk every row so an
-        # incomplete newest record cannot suppress a valid official reading.
+        # Row order is not a guarantee, so pick the newest operating day and
+        # hour ending among positive totals.  Rows without those fields keep
+        # their first positive value, but only when no keyed row exists.
+        best_key: tuple[date, int, int] | None = None
+        best_total: float | None = None
+        unkeyed_total: float | None = None
         for row in records:
             normalized = {str(key).lower().replace("_", ""): value for key, value in row.items()}
             value = normalized.get("total") or normalized.get("totalload")
@@ -239,19 +249,83 @@ class ERCOTAdapter(GridDataAdapter):
                 total_mw = float(value)
             except (TypeError, ValueError):
                 continue
-            if total_mw > 0:
-                return total_mw
+            if total_mw <= 0:
+                continue
+            key = cls._operating_hour_key(normalized)
+            if key is None:
+                if unkeyed_total is None:
+                    unkeyed_total = total_mw
+                continue
+            if best_key is None or key > best_key:
+                best_key, best_total = key, total_mw
+        if best_total is not None:
+            return best_total, best_key
+        if unkeyed_total is not None:
+            return unkeyed_total, None
         raise ValueError("ERCOT load response did not contain a positive total MW value")
 
     @classmethod
-    def _latest_available_generation_mw(cls, payload: dict[str, Any]) -> float:
-        """Extract ERCOT's available generation capacity from NP3-763-CD."""
+    def _latest_total_mw(cls, payload: dict[str, Any]) -> float:
+        """Extract a positive system total from an NP6-346-CD response."""
+        return cls._latest_total_observation(payload)[0]
+
+    @staticmethod
+    def _operating_hour_key(normalized: dict[str, Any]) -> tuple[date, int, int] | None:
+        """Sort key (operating day, hour ending, standard-time flag), or None if unparseable."""
+        day_text = str(
+            normalized.get("operatingday")
+            or normalized.get("operday")
+            or normalized.get("deliverydate")
+            or ""
+        ).strip()
+        try:
+            operating_day = datetime.strptime(day_text, "%m/%d/%Y").date()
+        except ValueError:
+            try:
+                operating_day = date.fromisoformat(day_text[:10])
+            except ValueError:
+                return None
+        hour_text = str(normalized.get("hourending") or normalized.get("hourend") or "")
+        try:
+            hour_ending = int(float(hour_text.strip().split(":", 1)[0]))
+        except ValueError:
+            return None
+        # The repeated hour on the November fall-back day: the standard-time
+        # pass (dstFlag N) is the later of the two.
+        standard_time = 1 if str(normalized.get("dstflag") or "").strip().upper() == "N" else 0
+        return operating_day, hour_ending, standard_time
+
+    @staticmethod
+    def _hour_ending_utc(key: tuple[date, int, int]) -> datetime:
+        """UTC instant at which the keyed operating hour ends."""
+        operating_day, hour_ending, standard_time = key
+        wall = datetime(operating_day.year, operating_day.month, operating_day.day) + timedelta(
+            hours=hour_ending
+        )
+        if standard_time:
+            # dstFlag N is the repeated hour after fall-back: Central standard time (UTC-6).
+            return (wall + timedelta(hours=6)).replace(tzinfo=timezone.utc)
+        return wall.replace(tzinfo=ZoneInfo("America/Chicago")).astimezone(timezone.utc)
+
+    @classmethod
+    def _latest_available_generation_mw(
+        cls, payload: dict[str, Any], hour: tuple[date, int] | None = None
+    ) -> float:
+        """Extract ERCOT's available generation capacity from NP3-763-CD.
+
+        When ``hour`` (operating day, hour ending) is given, only a row for that
+        same hour is used, so capacity and load describe the same hour.
+        """
         records = cls._records(payload)
         if not records:
             raise ValueError("ERCOT adequacy response contained no records")
 
         for row in records:
             normalized = {str(key).lower().replace("_", ""): value for key, value in row.items()}
+            if hour is not None:
+                key = cls._operating_hour_key(normalized)
+                if key is None or (key[0], key[1]) != hour:
+                    continue
             value = normalized.get("availcapgen")
             try:
                 available_mw = float(value)
@@ -274,7 +348,10 @@ class ERCOTAdapter(GridDataAdapter):
                 values[name] += float(hourly[name][index]) * weight
         return values
 
-    async def _fetch_official_context(self) -> tuple[float, float | None]:
+    async def _fetch_official_context(
+        self,
+    ) -> tuple[float, float | None, datetime | None]:
+        """Return (load MW, same-hour capacity MW or None, UTC hour-ending of the load or None)."""
         if not self.official_api_configured:
             raise RuntimeError("ERCOT Public API credentials are not fully configured")
 
@@ -299,7 +376,11 @@ class ERCOTAdapter(GridDataAdapter):
                 headers=headers,
             )
             response.raise_for_status()
-            load_mw = self._latest_total_mw(response.json())
+            load_mw, load_key = self._latest_total_observation(response.json())
+            load_observed_at = self._hour_ending_utc(load_key) if load_key else None
+            if load_key is None:
+                # Without the load's operating hour, capacity cannot be matched to it.
+                return load_mw, None, None
 
             # The adequacy product is an hourly planning/operating input.  A
             # failure here must not discard a valid official load observation.
@@ -317,9 +398,12 @@ class ERCOTAdapter(GridDataAdapter):
                     headers=headers,
                 )
                 adequacy_response.raise_for_status()
-                return load_mw, self._latest_available_generation_mw(adequacy_response.json())
+                capacity_mw = self._latest_available_generation_mw(
+                    adequacy_response.json(), (load_key[0], load_key[1])
+                )
+                return load_mw, capacity_mw, load_observed_at
             except Exception:
-                return load_mw, None
+                return load_mw, None, load_observed_at
 
     async def fetch_operational_features(
         self, target_time: datetime
@@ -365,11 +449,14 @@ class ERCOTAdapter(GridDataAdapter):
 
     async def fetch_current_load(self, region: str) -> GridLoadData:
         try:
-            load_mw, available_capacity_mw = await self._fetch_official_context()
+            load_mw, available_capacity_mw, load_observed_at = (
+                await self._fetch_official_context()
+            )
             return GridLoadData(
                 current_load_mw=load_mw,
                 capacity_mw=available_capacity_mw or self.get_region_capacity(region),
-                timestamp=datetime.now(),
+                # The load's operating hour, not the fetch time.
+                timestamp=load_observed_at,
                 region=region,
                 source="official_live",
                 capacity_source=(
