@@ -218,6 +218,25 @@ def test_leaderboard_ranks_on_common_support(tmp_path):
     assert [e["issuer"] for e in board] == ["sharp", "vague"]
 
 
+def test_leaderboard_ignores_extra_quantiles():
+    target = T0 + timedelta(hours=25)
+    required = {0.5: 50000, 0.9: 52000, 0.95: 53000, 0.99: 55000}
+    forecasts = [
+        Forecast("baseline", "m", "ERCOT_SYSTEM", T0, target, {**required, 0.5: 51000}),
+        Forecast("gert", "m", "ERCOT_SYSTEM", T0, target, {**required, 0.999: 56000}),
+    ]
+    # The observation exceeds P99 but falls below P99.9.
+    rows = join([f.to_record(T0) for f in forecasts], {iso(target): 55500.0})
+    assert any(row.tau == 0.999 for row in rows)
+    without_extra = [row for row in rows if row.tau != 0.999]
+    board = arena.leaderboard(rows, "24-48h", min_targets=1)
+    assert board == arena.leaderboard(without_extra, "24-48h", min_targets=1)
+    assert board[1]["issuer"] == "gert"
+    assert board[1]["rank"] == 2
+    assert board[1]["mean_quantile_score"] == 2192.5
+    assert board[1]["top_quantile_coverage"] == 0.0
+
+
 # -- bulletin --------------------------------------------------------------
 def test_bulletin_and_feed(tmp_path):
     adequacy_payload = {"window": {"p_any_below_eea_like_2500": 0.07, "p_any_shortfall": 0.004, "tightest_hour": iso(T0)},
@@ -250,9 +269,18 @@ def test_cycle_end_to_end(tmp_path):
     scores = json.loads((public / "scores.json").read_text())["rows"]
     assert any(r["issuer"] == "gert" and r["n"] > 0 for r in scores)
     gate = json.loads((public / "gates.json").read_text())["results"][0]
+    assert any(d["n_hours"] == 0 and d["estimate"] is None for d in gate["decisions"])
+    for path in public.rglob("*.json"):
+        json.loads(path.read_text(), parse_constant=lambda name, path=path: pytest.fail(f"{name} in {path.name}"))
     assert gate["overall"] == "undecided"  # one day of data decides nothing
     assert second["snapshot_integrity_errors"] == []
     assert run.main(["verify", "--data", str(data)]) == 0
+
+
+def test_published_json_has_null_for_values_that_do_not_exist(tmp_path):
+    path = tmp_path / "gates.json"
+    run._write(path, {"a": float("nan"), "b": [np.float64("nan"), np.float64(0.5), np.int64(3)], "c": {"d": (float("inf"), 1.5, "NaN")}})
+    assert json.loads(path.read_text()) == {"a": None, "b": [None, 0.5, 3], "c": {"d": [None, 1.5, "NaN"]}}
 
 
 def test_late_scheduled_run_issues_once_per_slot(tmp_path):

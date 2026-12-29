@@ -38,7 +38,7 @@ export default function ObservatoryPage() {
     return <div className="max-w-5xl py-10 technical-label text-[#6d6b66]">Reading the ledger…</div>;
   }
 
-  const { status, forecast, adequacy, gates, leaderboard, bulletin, hindcast } = data;
+  const { status, forecast, adequacy, gates, leaderboard, bulletin, hindcast, unreadable } = data;
   const age = dataAge(status?.generated_at, Date.now());
   const rows = forecast ? fanRows(forecast.hours) : [];
   const gert = gates?.results.find((result) => result.issuer === 'gert');
@@ -148,6 +148,14 @@ export default function ObservatoryPage() {
         </section>
       )}
 
+      {unreadable.includes('gates') && (
+        <section aria-labelledby="gate-heading" className="border-t border-black/20 pt-8">
+          <span className="technical-label flex items-center gap-2 text-[#a83400]"><TimerReset size={14} /> 04 / Gate</span>
+          <h2 id="gate-heading" className="display-serif mt-3 text-4xl">A gate that never closes the window.</h2>
+          <p role="alert" className="mt-3 max-w-3xl border border-amber-700 bg-amber-50 p-4 text-sm"><span className="font-mono">gates.json</span> was found but could not be read, so no gate decisions are shown.</p>
+        </section>
+      )}
+
       {!gert && gates && (
         <section aria-labelledby="gate-heading" className="border-t border-black/20 pt-8">
           <span className="technical-label flex items-center gap-2 text-[#a83400]"><TimerReset size={14} /> 04 / Gate spec {gates.spec_version} · sha256 {gates.spec_sha256.slice(0, 12)}</span>
@@ -166,7 +174,7 @@ export default function ObservatoryPage() {
             <tbody className="font-mono">
               {gert.decisions.map((decision) => (
                 <tr key={`${decision.bucket}-${decision.name}`} className="border-t border-black/10">
-                  <td className="py-2">{decision.name}</td><td>{decision.bucket}</td><td>{Number.isNaN(decision.estimate) ? '—' : decision.estimate.toFixed(3)}</td>
+                  <td className="py-2">{decision.name}</td><td>{decision.bucket}</td><td>{decision.estimate === null ? '—' : decision.estimate.toFixed(3)}</td>
                   <td>[{decision.cs_lower.toFixed(3)}, {decision.cs_upper.toFixed(3)}]</td><td>[{decision.band[0]}, {decision.band[1]}]</td><td>{decision.n_blocks}</td>
                   <td className={decision.status === 'pass' ? 'text-[#2f6b4f]' : decision.status === 'fail' ? 'text-[#c52f19]' : 'text-[#8a4b00]'}>{decision.status}</td>
                 </tr>
@@ -181,7 +189,7 @@ export default function ObservatoryPage() {
         <h2 id="arena-heading" className="display-serif mt-3 text-4xl">Same ledger. Same referee. Anyone can enter.</h2>
         {board.length ? (
           <table className="mt-4 w-full text-left text-xs">
-            <thead className="technical-label text-[#6d6b66]"><tr><th className="py-2">Rank</th><th>Issuer</th><th>Model</th><th>Common hours</th><th>Quantile score</th><th>Top-quantile coverage</th></tr></thead>
+            <thead className="technical-label text-[#6d6b66]"><tr><th className="py-2">Rank</th><th>Issuer</th><th>Model</th><th>Common hours</th><th>Quantile score</th><th>P99 coverage</th></tr></thead>
             <tbody className="font-mono">
               {board.map((entry) => (
                 <tr key={`${entry.issuer}-${entry.model_id}`} className="border-t border-black/10"><td className="py-2">{entry.rank}</td><td>{entry.issuer}</td><td>{entry.model_id}</td><td>{entry.common_targets}</td><td>{entry.mean_quantile_score ?? '—'}</td><td>{entry.top_quantile_coverage ?? '—'}</td></tr>
