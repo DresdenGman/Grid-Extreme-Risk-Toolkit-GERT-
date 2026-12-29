@@ -20,7 +20,6 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Validate changed submissions
-        run: |
-          FILES=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD" -- 'arena/inbox/*.json')
-          if [ -z "$FILES" ]; then echo "no submissions changed"; exit 0; fi
-          python -m observatory.arena $FILES
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: python -m observatory.arena --changed "$BASE_REF"
