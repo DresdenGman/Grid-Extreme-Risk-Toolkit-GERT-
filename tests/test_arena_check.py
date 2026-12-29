@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from datetime import datetime, timedelta, timezone
 
 from observatory.arena import main
@@ -89,3 +91,43 @@ def test_check_refuses_files_the_observatory_never_reads(tmp_path, monkeypatch, 
     valid.write_text(json.dumps(payload), encoding="utf-8")
     assert main(["arena/inbox/lonestar-20261212T0600Z.json"]) == 0
     assert "OK - 1 hour(s) accepted" in capsys.readouterr().out
+
+
+def _git(*args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args],
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_changed_check_follows_renames(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    issued = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+    payload = _submission(issued, [issued + timedelta(hours=5)])
+    inbox = tmp_path / "arena" / "inbox"
+    inbox.mkdir(parents=True)
+    (inbox / ".gitkeep").write_text("", encoding="utf-8")
+    (inbox / "draft.json").write_text(json.dumps(payload), encoding="utf-8")
+    _git("init", "-q")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "base")
+
+    # Rename inside the inbox to a valid name: the check must validate it.
+    os.rename(inbox / "draft.json", inbox / "lonestar-20261212T0600Z.json")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "rename within inbox")
+    assert main(["--changed", "HEAD~1"]) == 0
+    out = capsys.readouterr().out
+    assert "arena/inbox/lonestar-20261212T0600Z.json: OK - 1 hour(s) accepted" in out
+
+    # Rename the same file into a subfolder: ingest() would never read it, so the check must refuse it.
+    (inbox / "lonestar").mkdir()
+    os.rename(inbox / "lonestar-20261212T0600Z.json", inbox / "lonestar" / "a.json")
+    _git("add", "-A")
+    _git("commit", "-q", "-m", "rename into subfolder")
+    assert main(["--changed", "HEAD~1"]) == 1
+    out = capsys.readouterr().out
+    assert "arena/inbox/lonestar/a.json: REJECTED" in out
+    assert "directly in arena/inbox/" in out
