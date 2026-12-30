@@ -48,26 +48,46 @@ def level(p_any_tight: float) -> str:
 def compose(adequacy: Mapping[str, Any], forecast: Mapping[str, Any], gate_overall: str, now: datetime) -> dict[str, Any]:
     window = adequacy.get("window", {})
     hours = adequacy.get("hours", [])
-    p_tight = float(window.get("p_any_below_eea_like_2500", 0.0))
-    p_short = float(window.get("p_any_shortfall", 0.0))
-    tightest = window.get("tightest_hour")
-    tight_row = next((h for h in hours if h["target_time"] == tightest), None)
     peak = max(forecast.get("hours", []), key=lambda h: h.get("official_mw", 0), default=None)
-    lines = [
-        f"Seven-day outlook level: {level(p_tight)}.",
-        f"Chance that the reserve margin drops below 2,500 MW at least once: {_pct(p_tight)}; "
-        f"chance of any supply shortfall: {_pct(p_short)}.",
-    ]
-    if tight_row:
+    lines: list[str] = []
+    if not hours or not window:
+        # No margin hours this cycle (adequacy report missing, or no trained
+        # uncertainty layer). Publish no probabilities: "not computed" is not "safe".
+        p_tight: float | None = None
+        p_short: float | None = None
+        tightest = None
+        level_name = "UNAVAILABLE"
+        lines.append("Seven-day outlook level: UNAVAILABLE.")
         lines.append(
-            f"Tightest hour: {_local(tightest)} -- median margin {tight_row['margin_p50_mw']:,.0f} MW, "
-            f"1-in-100 margin {tight_row['margin_p01_mw']:,.0f} MW."
+            "The reserve-margin outlook could not be computed this cycle, so no probabilities are published. "
+            "This is not a statement that conditions are safe."
         )
+    else:
+        p_tight = float(window.get("p_any_below_eea_like_2500", 0.0))
+        p_short = float(window.get("p_any_shortfall", 0.0))
+        tightest = window.get("tightest_hour")
+        tight_row = next((h for h in hours if h["target_time"] == tightest), None)
+        level_name = level(p_tight)
+        lines.append(f"Seven-day outlook level: {level_name}.")
+        lines.append(
+            f"Chance that the reserve margin drops below 2,500 MW at least once: {_pct(p_tight)}; "
+            f"chance of any supply shortfall: {_pct(p_short)}."
+        )
+        if tight_row:
+            lines.append(
+                f"Tightest hour: {_local(tightest)} -- median margin {tight_row['margin_p50_mw']:,.0f} MW, "
+                f"1-in-100 margin {tight_row['margin_p01_mw']:,.0f} MW."
+            )
     if peak:
-        lines.append(
-            f"Highest official forecast: {peak['official_mw']:,.0f} MW ({_local(peak['target_time'])}); "
-            f"GERT's 1-in-100 upper bound for that hour is {peak.get('gert_q99', peak['official_mw']):,.0f} MW."
-        )
+        if peak.get("gert_q99") is not None:
+            lines.append(
+                f"Highest official forecast: {peak['official_mw']:,.0f} MW ({_local(peak['target_time'])}); "
+                f"GERT's 1-in-100 upper bound for that hour is {peak['gert_q99']:,.0f} MW."
+            )
+        else:
+            lines.append(
+                f"Highest official forecast: {peak['official_mw']:,.0f} MW ({_local(peak['target_time'])})."
+            )
     lines.append(
         "Model status: "
         + {
@@ -78,7 +98,7 @@ def compose(adequacy: Mapping[str, Any], forecast: Mapping[str, Any], gate_overa
     lines.append("Supply-side figures rest on stated assumptions; this is research decision support, not an ERCOT notice.")
     body = {
         "issued_at": iso(now),
-        "level": level(p_tight),
+        "level": level_name,
         "p_any_below_2500": p_tight,
         "p_any_shortfall": p_short,
         "tightest_hour": tightest,

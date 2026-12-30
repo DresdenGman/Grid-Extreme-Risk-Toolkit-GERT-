@@ -250,7 +250,56 @@ def test_bulletin_and_feed(tmp_path):
     assert "<rss" in (tmp_path / "feed.xml").read_text()
 
 
+def test_bulletin_unavailable_without_margin_hours(tmp_path):
+    empty = adequacy.simulate([])
+    forecast_payload = {"hours": [{"target_time": iso(T0), "official_mw": 70000}]}
+    note = bulletin.compose({"window": empty.window, "hours": empty.hours}, forecast_payload, "undecided", T0)
+    assert note["level"] == "UNAVAILABLE"
+    assert note["p_any_below_2500"] is None
+    assert note["p_any_shortfall"] is None
+    assert "could not be computed" in note["text"][1]
+    assert "<0.1%" not in " ".join(note["text"])
+    bulletin.write(note, tmp_path)
+    assert json.loads((tmp_path / "bulletin-history.json").read_text())[-1]["p_any_shortfall"] is None
+    assert "<title>UNAVAILABLE" in (tmp_path / "feed.xml").read_text()
+
+
 # -- full cycle ------------------------------------------------------------
+class AdequacyReportDown(FakeFetcher):
+    def ercot_latest(self, report):
+        if report == ercot_mis.SYSTEM_ADEQUACY:
+            raise RuntimeError("system adequacy report unavailable")
+        return super().ercot_latest(report)
+
+
+def _assert_unavailable_published(public: Path) -> None:
+    note = json.loads((public / "bulletin.json").read_text())
+    assert note["level"] == "UNAVAILABLE"
+    assert note["p_any_below_2500"] is None and note["p_any_shortfall"] is None
+    assert note["tightest_hour"] is None
+    history = json.loads((public / "bulletin-history.json").read_text())
+    assert history[-1]["level"] == "UNAVAILABLE" and history[-1]["p_any_shortfall"] is None
+    assert "<title>UNAVAILABLE" in (public / "feed.xml").read_text()
+    assert "could not be computed" in (public / "bulletin.md").read_text()
+
+
+def test_cycle_publishes_unavailable_when_adequacy_report_raises(tmp_path):
+    data, public = tmp_path / "data", tmp_path / "public"
+    trained_layer(data)
+    status = run.cycle(data, public, AdequacyReportDown(T0), now=T0, arena_inbox=tmp_path / "none")
+    assert any("snapshot adequacy" in line for line in status["this_cycle"]["log"])
+    assert status["this_cycle"]["forecasts_written"] > 0
+    _assert_unavailable_published(public)
+
+
+def test_cycle_publishes_unavailable_without_trained_layer(tmp_path):
+    data, public = tmp_path / "data", tmp_path / "public"
+    status = run.cycle(data, public, FakeFetcher(T0), now=T0, arena_inbox=tmp_path / "none")
+    assert status["model"]["trained"] is False
+    assert status["this_cycle"]["forecasts_written"] > 0
+    _assert_unavailable_published(public)
+
+
 def test_cycle_end_to_end(tmp_path):
     data, public = tmp_path / "data", tmp_path / "public"
     trained_layer(data)
