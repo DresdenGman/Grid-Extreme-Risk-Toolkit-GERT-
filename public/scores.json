@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-30T07:17:54Z",
+ "generated_at": "2026-12-30T19:54:31Z",
  "observation_policy": "first",
  "rows": [
   {
@@ -7,10 +7,10 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "0-6h",
    "tau": 0.5,
-   "n": 56,
-   "coverage": 0.4642857142857143,
-   "coverage_error": -0.0357142857142857,
-   "mean_pinball": 332.37293750000043,
+   "n": 64,
+   "coverage": 0.5,
+   "coverage_error": 0.0,
+   "mean_pinball": 303.2477265625004,
    "longest_exceedance_run": 5
   },
   {
@@ -18,21 +18,21 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "24-48h",
    "tau": 0.5,
-   "n": 33,
-   "coverage": 0.21212121212121213,
-   "coverage_error": -0.28787878787878785,
-   "mean_pinball": 461.6678484848485,
-   "longest_exceedance_run": 14
+   "n": 39,
+   "coverage": 0.1794871794871795,
+   "coverage_error": -0.3205128205128205,
+   "mean_pinball": 465.31751282051266,
+   "longest_exceedance_run": 20
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "48-96h",
    "tau": 0.5,
-   "n": 12,
-   "coverage": 0.16666666666666666,
-   "coverage_error": -0.33333333333333337,
-   "mean_pinball": 371.80325000000056,
+   "n": 17,
+   "coverage": 0.11764705882352941,
+   "coverage_error": -0.38235294117647056,
+   "mean_pinball": 404.89702941176523,
    "longest_exceedance_run": 8
   },
   {
@@ -40,22 +40,22 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "6-24h",
    "tau": 0.5,
-   "n": 38,
-   "coverage": 0.2631578947368421,
-   "coverage_error": -0.2368421052631579,
-   "mean_pinball": 533.7530789473686,
-   "longest_exceedance_run": 12
+   "n": 44,
+   "coverage": 0.25,
+   "coverage_error": -0.25,
+   "mean_pinball": 517.3316363636364,
+   "longest_exceedance_run": 13
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "96-168h",
    "tau": 0.5,
-   "n": 3,
+   "n": 8,
    "coverage": 0.0,
    "coverage_error": -0.5,
-   "mean_pinball": 849.7183333333329,
-   "longest_exceedance_run": 3
+   "mean_pinball": 884.7399999999998,
+   "longest_exceedance_run": 8
   }
  ]
 }
