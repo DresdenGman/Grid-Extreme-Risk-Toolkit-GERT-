@@ -12,6 +12,7 @@ import {
   OBSERVATORY_BASE,
   OBSERVATORY_REPO_URL,
   tightestHours,
+  type FanHour,
   type ObservatoryData,
 } from '@/lib/observatory';
 const ARENA_URL = `${OBSERVATORY_REPO_URL}/tree/main/arena`;
@@ -22,6 +23,57 @@ function when(iso?: string) {
 }
 
 const mw = (value: number | null | undefined) => (value === null || value === undefined ? '—' : `${Math.round(value).toLocaleString('en-US')} MW`);
+
+const centralTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
+function hourEnding(iso: string) {
+  const time = Date.parse(iso);
+  return Number.isFinite(time) ? centralTime.format(time) : '—';
+}
+
+const forecastColumns = [
+  ['official_mw', 'ERCOT official'],
+  ['gert_q50', 'P50'],
+  ['gert_q90', 'P90'],
+  ['gert_q95', 'P95'],
+  ['gert_q99', 'P99'],
+  ['gert_q999', 'P99.9'],
+] as const;
+// Keep the published precision in the table, including fractional official MW.
+const forecastNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 });
+
+function HourlyForecasts({ hours }: { hours: FanHour[] }) {
+  return (
+    <details className="mt-4 border border-black/20 bg-[#f7f6f2] p-4">
+      <summary className="cursor-pointer text-sm font-semibold">View hourly forecasts</summary>
+      <div className="mt-3 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Hourly forecasts">
+        <table className="w-full text-right text-xs">
+          <caption className="pb-2 text-left">Hourly load forecasts in MW</caption>
+          <thead className="sticky top-0 z-10 bg-[#eee6cf]">
+            <tr>
+              <th scope="col" className="sticky left-0 bg-[#eee6cf] p-2 text-left">Hour ending, US Central</th>
+              {forecastColumns.map(([key, label]) => <th key={key} scope="col" className="p-2">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {hours.map((hour) => (
+              <tr key={hour.target_time} className="border-t border-black/10">
+                <th scope="row" className="sticky left-0 min-w-28 bg-[#f7f6f2] p-2 text-left font-normal">
+                  <time dateTime={hour.target_time}>{hourEnding(hour.target_time)}</time>
+                </th>
+                {forecastColumns.map(([key]) => (
+                  <td key={key} className="p-2">{hour[key] == null ? 'Unavailable' : forecastNumber.format(hour[key])}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
 
 export default function ObservatoryPage() {
   const [data, setData] = useState<ObservatoryData | null>(null);
@@ -40,7 +92,11 @@ export default function ObservatoryPage() {
 
   const { status, forecast, adequacy, gates, leaderboard, bulletin, hindcast, unreadable } = data;
   const age = dataAge(status?.generated_at, Date.now());
-  const rows = forecast ? fanRows(forecast.hours) : [];
+  const hours = forecast?.hours ?? [];
+  const rows = fanRows(hours);
+  const dailyTicks = rows.filter((_, index) => index % 24 === 0).map((row) => row.label);
+  const peak = hours.length ? hours.reduce((highest, hour) =>
+    hour.official_mw > highest.official_mw ? hour : highest) : null;
   const gert = gates?.results.find((result) => result.issuer === 'gert');
   const counts = gert ? gateCounts(gert.decisions) : null;
   const board = leaderboard?.buckets['24-48h'] ?? [];
@@ -93,15 +149,20 @@ export default function ObservatoryPage() {
         </section>
       )}
 
-      {rows.length > 0 && (
+      {peak && (
         <section aria-labelledby="fan-heading">
           <span className="technical-label text-[#a83400]">02 / Official forecast and GERT&apos;s tail · issued {when(forecast?.issued_at)}</span>
           <h2 id="fan-heading" className="display-serif mt-3 text-4xl">The line, and how far past it.</h2>
-          <div className="mt-5 h-[360px] border border-black/20 bg-white p-3">
+          <p className="mt-3 max-w-3xl text-sm leading-6">
+            Hour ending, US Central · {hourEnding(hours[0].target_time)} through {hourEnding(hours[hours.length - 1].target_time)}.
+            {' '}ERCOT&apos;s official forecast peaks at {mw(peak.official_mw)} on {hourEnding(peak.target_time)}.
+            {' '}GERT P99 for that hour is {peak.gert_q99 == null ? 'unavailable' : mw(peak.gert_q99)}.
+          </p>
+          <div className="mt-5 h-[360px] border border-black/20 bg-white p-3" role="img" aria-label="ERCOT official load forecast and GERT prediction bands">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={rows} margin={{ top: 10, right: 16, bottom: 0, left: 8 }}>
                 <CartesianGrid stroke="#e4e3e0" vertical={false} />
-                <XAxis dataKey="label" interval={23} tick={{ fontSize: 11 }} />
+                <XAxis dataKey="label" ticks={dailyTicks} interval="preserveStart" tick={{ fontSize: 11 }} />
                 <YAxis tickFormatter={(v: number) => `${Math.round(v / 1000)}k`} tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
                 <Tooltip formatter={(value: unknown) => (Array.isArray(value) ? value.map((v) => mw(v as number)).join(' – ') : mw(value as number))} />
                 <Legend />
@@ -112,6 +173,7 @@ export default function ObservatoryPage() {
               </ComposedChart>
             </ResponsiveContainer>
           </div>
+          <HourlyForecasts hours={hours} />
         </section>
       )}
 
@@ -131,16 +193,29 @@ export default function ObservatoryPage() {
               </article>
             ))}
           </div>
-          <table className="mt-5 w-full text-left text-xs">
-            <thead className="technical-label text-[#6d6b66]"><tr><th className="py-2">Tightest hours</th><th>Available</th><th>Load P99</th><th>Margin median</th><th>Margin 1-in-100</th><th>P(&lt;2,500 MW)</th></tr></thead>
-            <tbody className="font-mono">
-              {tightestHours(adequacy.hours).map((hour) => (
-                <tr key={hour.target_time} className="border-t border-black/10">
-                  <td className="py-2">{when(hour.target_time)}</td><td>{mw(hour.available_capacity_mw)}</td><td>{mw(hour.load_p99_mw)}</td><td>{mw(hour.margin_p50_mw)}</td><td>{mw(hour.margin_p01_mw)}</td><td>{formatProbability(hour.p_below_eea_like_2500)}</td>
+          <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Reserve margins">
+            <table className="w-full min-w-[40rem] text-left text-xs [&_td]:pr-2 [&_th]:pr-2">
+              <caption className="technical-label text-left text-[#6d6b66]">Tightest hours</caption>
+              <thead className="technical-label text-[#6d6b66]">
+                <tr>
+                  <th className="py-2">Hour ending, US Central</th>
+                  <th>Available</th><th>Load P99</th><th>Margin median</th><th>Margin 1-in-100</th><th>P(&lt;2,500 MW)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="font-mono">
+                {tightestHours(adequacy.hours).map((hour) => (
+                  <tr key={hour.target_time} className="border-t border-black/10">
+                    <th scope="row" className="py-2 font-normal"><time dateTime={hour.target_time}>{hourEnding(hour.target_time)}</time></th>
+                    <td>{mw(hour.available_capacity_mw)}</td>
+                    <td>{mw(hour.load_p99_mw)}</td>
+                    <td>{mw(hour.margin_p50_mw)}</td>
+                    <td>{mw(hour.margin_p01_mw)}</td>
+                    <td>{formatProbability(hour.p_below_eea_like_2500)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="mt-3 max-w-3xl text-xs leading-5 text-[#6d6b66]">
             Available capacity is ERCOT&apos;s Short-Term System Adequacy Report. Renewable error and unplanned outages use stated
             assumptions ({String(adequacy.assumptions.label ?? '')}). The 2,500 MW line is a comparison point, not ERCOT&apos;s alert procedure.

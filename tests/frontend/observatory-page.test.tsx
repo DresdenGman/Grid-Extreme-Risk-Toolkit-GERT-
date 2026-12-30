@@ -1,5 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { FanHour } from '@/lib/observatory';
 
 const now = Date.parse('2026-12-27T12:00:00Z');
 
@@ -72,5 +74,60 @@ describe('observatory gate section', () => {
   it('says so when gates.json cannot be parsed', async () => {
     await renderWithGates('{"results": [{"estimate": NaN}]}');
     expect(screen.getByRole('alert')).toHaveTextContent('gates.json was found but could not be read');
+  });
+});
+
+describe('observatory hourly forecast', () => {
+  async function renderForecast(hours: FanHour[]) {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 360));
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('forecast.json')
+      ? Response.json({ hours })
+      : new Response(null, { status: 404 })));
+    vi.resetModules();
+    const { default: Page } = await import('../../app/(studio)/observatory/page');
+    render(<Page />);
+    const summary = await screen.findByText('View hourly forecasts');
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(summary);
+    return screen.getByRole('table', { name: 'Hourly load forecasts in MW' }) as HTMLTableElement;
+  }
+
+  it('lists every seed hour and preserves all six values in the first row', async () => {
+    const { hours }: { hours: FanHour[] } = JSON.parse(readFileSync('public/observatory/forecast.json', 'utf8'));
+    const table = await renderForecast(hours);
+    expect(screen.getByRole('img', { name: /ERCOT.*GERT/ })).toBeInTheDocument();
+    expect(Array.from(table.rows[0].cells, (cell) => cell.textContent)).toEqual([
+      'Hour ending, US Central', 'ERCOT official', 'P50', 'P90', 'P95', 'P99', 'P99.9',
+    ]);
+    expect(table.tBodies[0].rows).toHaveLength(hours.length);
+    const first = hours[0];
+    const cells = Array.from(table.tBodies[0].rows[0].cells);
+    expect(cells[0].querySelector('time')).toHaveAttribute('datetime', first.target_time);
+    expect(cells.slice(1).map((cell) => Number(cell.textContent?.replaceAll(',', '')))).toEqual([
+      first.official_mw, first.gert_q50, first.gert_q90, first.gert_q95, first.gert_q99, first.gert_q999,
+    ]);
+  });
+
+  it('leaves missing quantiles unavailable even when the official forecast is present', async () => {
+    const table = await renderForecast([{ target_time: '2026-12-12T08:00:00Z', official_mw: 41000 }]);
+    expect(screen.getByText(/ERCOT.*peaks at/)).toHaveTextContent('GERT P99 for that hour is unavailable');
+    expect(table.rows[1].cells[5]).toHaveTextContent('Unavailable');
+  });
+
+  it('uses P99 at the official peak and distinguishes the repeated Central hour', async () => {
+    const table = await renderForecast([
+      { target_time: '2026-11-01T06:00:00Z', official_mw: 40000, gert_q50: 0, gert_q99: 57000 },
+      { target_time: '2026-11-01T07:00:00Z', official_mw: 50000, gert_q99: 53000 },
+    ]);
+    expect(screen.getByText(/ERCOT.*peaks at/)).toHaveTextContent(/50,000 MW.*1:00 AM CST.*53,000 MW/);
+    expect(table.rows[1].cells[0]).toHaveTextContent('1:00 AM CDT');
+    expect(table.rows[2].cells[0]).toHaveTextContent('1:00 AM CST');
+    expect(table.rows[1].cells[2]).toHaveTextContent('0');
+    expect(table.rows[1].cells[4]).toHaveTextContent('Unavailable');
   });
 });
