@@ -243,12 +243,26 @@ async def get_current_load(region: str, request: Request):
                     "detail": "Official ERCOT load is unavailable.",
                 },
             )
+        # Utilization is only meaningful against same-hour official capacity.
+        capacity_is_official = load_data.capacity_source == "official_adequacy"
+        # The load's operating hour end; None when the load has no keyed hour.
+        operating_hour_end = (
+            load_data.timestamp.isoformat()
+            if region.startswith("ERCOT") and load_data.timestamp
+            else None
+        )
         return {
             "region": region,
             "current_load_mw": load_data.current_load_mw,
             "capacity_mw": load_data.capacity_mw,
-            "utilization_percent": (load_data.current_load_mw / load_data.capacity_mw) * 100,
+            "utilization_percent": (
+                (load_data.current_load_mw / load_data.capacity_mw) * 100
+                if capacity_is_official
+                else None
+            ),
             "timestamp": load_data.timestamp.isoformat() if load_data.timestamp else datetime.now().isoformat(),
+            "operating_hour_end": operating_hour_end,
+            "capacity_operating_hour_end": operating_hour_end if capacity_is_official else None,
             "data_source": load_data.source,
             "capacity_source": load_data.capacity_source,
             "capacity_basis": load_data.capacity_basis,

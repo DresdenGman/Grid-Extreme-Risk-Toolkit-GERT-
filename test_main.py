@@ -199,6 +199,111 @@ def test_ercot_load_parser_accepts_field_value_rows():
     assert ERCOTAdapter._latest_total_mw(payload) == 71234.5
 
 
+def test_ercot_load_parser_picks_newest_hour_regardless_of_row_order():
+    """The load must come from the newest operating hour, not the first row."""
+    from data.ercot import ERCOTAdapter
+
+    rows = [
+        {"operatingDay": "2026-12-22", "hourEnding": f"{hour:02d}:00", "total": 40000 + 1000 * hour}
+        for hour in range(1, 25)
+    ]
+    assert ERCOTAdapter._latest_total_mw({"data": rows}) == 64000.0
+    assert ERCOTAdapter._latest_total_mw({"data": list(reversed(rows))}) == 64000.0
+
+
+def test_ercot_load_parser_reads_us_dates_and_shuffled_rows():
+    """ERCOT's MM/DD/YYYY days and a shuffled order must pick the same newest hour."""
+    import random
+    from datetime import date
+
+    from data.ercot import ERCOTAdapter
+
+    rows = []
+    for day in (21, 22):
+        for hour in range(1, 25):
+            rows.append(
+                {
+                    "operatingDay": f"12/{day}/2026",
+                    "hourEnding": f"{hour:02d}:00",
+                    "total": 30000 + 100 * day + 10 * hour,
+                }
+            )
+    shuffled = list(rows)
+    random.Random(7).shuffle(shuffled)
+    for ordered in (rows, list(reversed(rows)), shuffled):
+        total, key = ERCOTAdapter._latest_total_observation({"data": ordered})
+        assert total == 30000 + 100 * 22 + 240
+        assert key == (date(2026, 12, 22), 24, 0)
+
+
+def test_ercot_load_parser_orders_november_repeated_hour():
+    """On fall-back day the dstFlag N pass is the later hour and ends at CST."""
+    from datetime import datetime, timezone
+
+    from data.ercot import ERCOTAdapter
+
+    rows = [
+        {"operatingDay": "11/01/2026", "hourEnding": "01:00", "dstFlag": "Y", "total": 50000},
+        {"operatingDay": "11/01/2026", "hourEnding": "01:00", "dstFlag": "N", "total": 49000},
+        {"operatingDay": "11/01/2026", "hourEnding": "02:00", "dstFlag": "N", "total": 48000},
+    ]
+    for ordered in (rows, list(reversed(rows))):
+        total, key = ERCOTAdapter._latest_total_observation({"data": ordered})
+        assert total == 48000
+        assert ERCOTAdapter._hour_ending_utc(key) == datetime(2026, 11, 1, 8, tzinfo=timezone.utc)
+    repeated = ERCOTAdapter._latest_total_observation({"data": rows[:2]})
+    assert repeated[0] == 49000
+    assert ERCOTAdapter._hour_ending_utc(repeated[1]) == datetime(
+        2026, 11, 1, 7, tzinfo=timezone.utc
+    )
+
+
+def test_ercot_load_timestamp_is_the_operating_hour_end():
+    from datetime import datetime, timezone
+
+    from data.ercot import ERCOTAdapter
+
+    total, key = ERCOTAdapter._latest_total_observation(
+        {"data": [{"operatingDay": "12/22/2026", "hourEnding": "24:00", "total": 61000}]}
+    )
+    assert total == 61000
+    assert ERCOTAdapter._hour_ending_utc(key) == datetime(2026, 12, 23, 6, tzinfo=timezone.utc)
+
+
+def test_ercot_load_parser_prefers_keyed_rows_over_unkeyed_rows():
+    from data.ercot import ERCOTAdapter
+
+    mixed = {
+        "data": [
+            {"total": 1000},
+            {"operatingDay": "2026-12-22", "hourEnding": "01:00", "total": 5000},
+        ]
+    }
+    assert ERCOTAdapter._latest_total_mw(mixed) == 5000
+    assert ERCOTAdapter._latest_total_mw({"data": [{"total": 1000}, {"total": 2000}]}) == 1000
+
+
+def test_ercot_capacity_uses_the_load_hour_only():
+    from datetime import date
+
+    from data.ercot import ERCOTAdapter
+
+    payload = {
+        "data": [
+            {"deliveryDate": "12/22/2026", "hourEnding": "23:00", "availCapGen": 90000},
+            {"deliveryDate": "12/22/2026", "hourEnding": "24:00", "availCapGen": 84321},
+        ]
+    }
+    hour = (date(2026, 12, 22), 24)
+    assert ERCOTAdapter._latest_available_generation_mw(payload, hour) == 84321.0
+    try:
+        ERCOTAdapter._latest_available_generation_mw(payload, (date(2026, 12, 21), 24))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("capacity from a different hour was used")
+
+
 def test_ercot_load_parser_rejects_missing_total():
     from data.ercot import ERCOTAdapter
 
@@ -254,6 +359,51 @@ def test_ercot_missing_credentials_returns_503(monkeypatch):
     assert body["error"] == "live_load_unavailable"
     assert "unavailable" in body["detail"].lower()
     assert "current_load_mw" not in body
+
+
+class _StubLoadAdapter:
+    def __init__(self, load):
+        self._load = load
+
+    async def fetch_current_load(self, region):
+        return self._load
+
+
+def _stub_load_response(monkeypatch, capacity_source, capacity_mw):
+    from datetime import timezone
+
+    import api.routes as routes
+    from data.base import GridLoadData
+
+    hour_end = datetime(2026, 11, 10, 16, 0, tzinfo=timezone.utc)
+    load = GridLoadData(
+        current_load_mw=41000.0,
+        capacity_mw=capacity_mw,
+        timestamp=hour_end,
+        region="ERCOT_NORTH",
+        source="official_live",
+        capacity_source=capacity_source,
+        capacity_basis="test capacity basis",
+    )
+    monkeypatch.setattr(routes, "get_data_adapter", lambda region: _StubLoadAdapter(load))
+    response = client.get("/load/current", params={"region": "ERCOT_NORTH"})
+    assert response.status_code == 200
+    return response.json(), hour_end.isoformat()
+
+
+def test_load_route_withholds_utilization_without_same_hour_capacity(monkeypatch):
+    body, hour_end = _stub_load_response(monkeypatch, "configured_reference", 65000.0)
+    assert body["utilization_percent"] is None
+    assert body["capacity_source"] == "configured_reference"
+    assert body["operating_hour_end"] == hour_end
+    assert body["capacity_operating_hour_end"] is None
+
+
+def test_load_route_reports_utilization_and_capacity_hour_for_official_capacity(monkeypatch):
+    body, hour_end = _stub_load_response(monkeypatch, "official_adequacy", 65000.0)
+    assert body["utilization_percent"] == pytest.approx(41000.0 / 65000.0 * 100)
+    assert body["operating_hour_end"] == hour_end
+    assert body["capacity_operating_hour_end"] == hour_end
 
 
 def test_api_predict_rejects_invalid_region():

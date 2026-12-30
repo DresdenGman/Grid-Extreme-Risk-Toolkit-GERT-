@@ -77,7 +77,9 @@ describe('homepage poster', () => {
         return new Response(JSON.stringify({
           current_load_mw: 50000,
           capacity_mw: 70000,
-          timestamp: '2026-11-10T18:00:00Z',
+          timestamp: '2026-11-10T19:00:00Z',
+          operating_hour_end: '2026-11-10T19:00:00Z',
+          capacity_operating_hour_end: '2026-11-10T19:00:00Z',
           data_source: 'official_live',
           capacity_source: 'official_adequacy',
           capacity_basis: 'ERCOT available generation capacity (NP3-763-CD)',

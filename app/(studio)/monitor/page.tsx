@@ -29,6 +29,7 @@ import { ApiClientError, GridLoadResponse, PredictionOut, Provenance, Region, We
 import { Badge, Card } from '@/components/ui';
 import { QuantileChart } from '@/components/Charts';
 import GridMap from '@/components/GridMap';
+import { operatingHourLabel } from '@/lib/homepage/live';
 
 const REGION: Region = 'ERCOT_SYSTEM';
 
@@ -307,7 +308,7 @@ export default function MonitorPage() {
             </div>
           </div>
           <div className="grid flex-1 grid-cols-2">
-            <MetricCell label="Current system load" value={officialLoad && gridContext ? `${(gridContext.current_load_mw / 1000).toFixed(1)} GW` : 'live data unavailable'} icon={<Radio />} />
+            <MetricCell label="Current system load" value={officialLoad && gridContext ? `${(gridContext.current_load_mw / 1000).toFixed(1)} GW` : 'live data unavailable'} detail={officialLoad && gridContext ? (operatingHourLabel(gridContext.operating_hour_end) ?? 'Operating hour unavailable') : undefined} icon={<Radio />} />
             <MetricCell label="Available capacity" value={officialCapacity && gridContext ? `${(gridContext.capacity_mw / 1000).toFixed(1)} GW` : 'UNAVAILABLE'} icon={<Gauge />} />
             <MetricCell label="Expected / P50" value={data ? `${(data.q50_load_mw / 1000).toFixed(1)} GW` : 'UNAVAILABLE'} icon={<Activity />} />
             <MetricCell label="Extreme / P99" value={data ? `${(data.q99_load_mw / 1000).toFixed(1)} GW` : 'UNAVAILABLE'} icon={<Zap />} />
@@ -381,8 +382,8 @@ export default function MonitorPage() {
   );
 }
 
-function MetricCell({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
-  return <div className="border-b border-r border-black/[0.07] p-5 last:border-b-0 [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-[#87847e]"><div className="flex items-center gap-2 text-[#87847e]">{icon}<span className="technical-label text-[9px]">{label}</span></div><p className="mt-3 font-mono text-lg text-[#141414]">{value}</p></div>;
+function MetricCell({ label, value, detail, icon }: { label: string; value: string; detail?: string; icon: React.ReactNode }) {
+  return <div className="border-b border-r border-black/[0.07] p-5 last:border-b-0 [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-[#87847e]"><div className="flex items-center gap-2 text-[#87847e]">{icon}<span className="technical-label text-[9px]">{label}</span></div><p className="mt-3 font-mono text-lg text-[#141414]">{value}</p>{detail ? <p className="mt-1 text-xs text-[#87847e]">{detail}</p> : null}</div>;
 }
 
 function LogicStep({ index, title, body }: { index: string; title: string; body: string }) {

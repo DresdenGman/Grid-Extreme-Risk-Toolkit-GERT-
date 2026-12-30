@@ -59,6 +59,8 @@ type GridContext = {
   dataSource: 'official_live' | 'estimated_fallback';
   capacitySource: 'official_adequacy' | 'configured_reference';
   capacityBasis: string;
+  // UTC end of the operating hour the load belongs to; undefined if the report had none.
+  loadObservedAt?: string;
 };
 
 type WeatherSnapshot = {
@@ -222,15 +224,92 @@ function normalized(row: JsonRecord) {
   );
 }
 
-function firstPositive(payload: JsonRecord, keys: string[]) {
+export type OperatingHour = { day: string; hourEnding: number; standard: boolean };
+
+// Operating day, hour ending and standard-time flag for an ERCOT row, or
+// undefined when the day or hour is missing or unparseable.
+export function operatingHour(row: JsonRecord): OperatingHour | undefined {
+  const day = String(row.operatingday ?? row.operday ?? row.deliverydate ?? '').trim();
+  const us = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(day);
+  const isoDay = us ? `${us[3]}-${us[1]}-${us[2]}` : day.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) return undefined;
+  const hourEnding = Number.parseInt(
+    String(row.hourending ?? row.hourend ?? '').split(':')[0],
+    10,
+  );
+  if (!Number.isFinite(hourEnding)) return undefined;
+  // The later pass of the repeated November hour is dstFlag N.
+  const standard = String(row.dstflag ?? '').trim().toUpperCase() === 'N';
+  return { day: isoDay, hourEnding, standard };
+}
+
+function hourSortKey(hour: OperatingHour) {
+  return `${hour.day}|${String(hour.hourEnding).padStart(3, '0')}|${hour.standard ? 1 : 0}`;
+}
+
+// Load = first positive value of the given keys, from the newest keyed operating
+// hour. Rows without a parseable day and hour are used only if no keyed row exists.
+export function latestPositiveLoad(
+  payload: JsonRecord,
+  keys: string[],
+): { mw: number; hour?: OperatingHour } {
+  let best: { sortKey: string; mw: number; hour: OperatingHour } | undefined;
+  let unkeyed: number | undefined;
   for (const raw of records(payload)) {
     const row = normalized(raw);
+    let mw: number | undefined;
     for (const key of keys) {
       const value = Number(row[key]);
-      if (Number.isFinite(value) && value > 0) return value;
+      if (Number.isFinite(value) && value > 0) {
+        mw = value;
+        break;
+      }
     }
+    if (mw === undefined) continue;
+    const hour = operatingHour(row);
+    if (!hour) {
+      unkeyed ??= mw;
+      continue;
+    }
+    const sortKey = hourSortKey(hour);
+    if (!best || sortKey > best.sortKey) best = { sortKey, mw, hour };
   }
+  if (best) return { mw: best.mw, hour: best.hour };
+  if (unkeyed !== undefined) return { mw: unkeyed };
   throw new Error('ERCOT response did not contain a positive value');
+}
+
+// Capacity from the adequacy report for exactly the load's operating hour.
+export function latestCapacityForHour(payload: JsonRecord, hour: OperatingHour | undefined) {
+  if (!hour) return undefined;
+  for (const raw of records(payload)) {
+    const row = normalized(raw);
+    const rowHour = operatingHour(row);
+    if (!rowHour || rowHour.day !== hour.day || rowHour.hourEnding !== hour.hourEnding) continue;
+    const value = Number(row.availcapgen);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return undefined;
+}
+
+// Offset of America/Chicago from UTC, in minutes, at an instant.
+function chicagoOffsetMinutes(utcMs: number) {
+  const name =
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', timeZoneName: 'longOffset' })
+      .formatToParts(new Date(utcMs))
+      .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT-06:00';
+  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
+  if (!match) return -360;
+  return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]));
+}
+
+// UTC instant at which an operating hour ends.
+export function hourEndingInstant(hour: OperatingHour): string {
+  const [year, month, day] = hour.day.split('-').map(Number);
+  const wallMs = Date.UTC(year, month - 1, day) + hour.hourEnding * 3_600_000;
+  if (hour.standard) return new Date(wallMs + 6 * 3_600_000).toISOString();
+  const firstGuess = wallMs - chicagoOffsetMinutes(wallMs - 6 * 3_600_000) * 60_000;
+  return new Date(wallMs - chicagoOffsetMinutes(firstGuess) * 60_000).toISOString();
 }
 
 async function fetchErcotContext(): Promise<GridContext> {
@@ -257,10 +336,11 @@ async function fetchErcotContext(): Promise<GridContext> {
   }).toString();
   const loadResponse = await fetchWithTimeout(loadUrl, { headers }, 12_000);
   if (!loadResponse.ok) throw new Error('ERCOT load request failed');
-  const loadMw = firstPositive((await loadResponse.json()) as JsonRecord, [
+  const load = latestPositiveLoad((await loadResponse.json()) as JsonRecord, [
     'total',
     'totalload',
   ]);
+  const loadMw = load.mw;
 
   let capacityMw = CONFIGURED_CAPACITY_MW;
   let capacitySource: GridContext['capacitySource'] = 'configured_reference';
@@ -277,9 +357,12 @@ async function fetchErcotContext(): Promise<GridContext> {
     }).toString();
     const adequacyResponse = await fetchWithTimeout(adequacyUrl, { headers }, 12_000);
     if (!adequacyResponse.ok) throw new Error('ERCOT adequacy request failed');
-    capacityMw = firstPositive((await adequacyResponse.json()) as JsonRecord, [
-      'availcapgen',
-    ]);
+    const sameHourCapacity = latestCapacityForHour(
+      (await adequacyResponse.json()) as JsonRecord,
+      load.hour,
+    );
+    if (sameHourCapacity === undefined) throw new Error('ERCOT capacity has no load hour match');
+    capacityMw = sameHourCapacity;
     capacitySource = 'official_adequacy';
     capacityBasis = 'ERCOT available generation capacity (NP3-763-CD)';
   } catch {
@@ -292,6 +375,7 @@ async function fetchErcotContext(): Promise<GridContext> {
     dataSource: 'official_live',
     capacitySource,
     capacityBasis,
+    loadObservedAt: load.hour ? hourEndingInstant(load.hour) : undefined,
   };
   contextCache = { value, expiresAt: Date.now() + 60_000 };
   return value;
@@ -575,12 +659,17 @@ export async function handleGertRequest(
         503,
       );
     }
+    // Utilization is only computed against same-hour official capacity.
+    const capacityIsOfficial = context.capacitySource === 'official_adequacy';
     return json({
       region: 'ERCOT_SYSTEM',
       current_load_mw: context.loadMw,
       capacity_mw: context.capacityMw,
-      utilization_percent: (context.loadMw / context.capacityMw) * 100,
-      timestamp: new Date().toISOString(),
+      utilization_percent: capacityIsOfficial ? (context.loadMw / context.capacityMw) * 100 : null,
+      // The load's operating hour, not the fetch time.
+      timestamp: context.loadObservedAt ?? new Date().toISOString(),
+      operating_hour_end: context.loadObservedAt ?? null,
+      capacity_operating_hour_end: capacityIsOfficial ? (context.loadObservedAt ?? null) : null,
       data_source: context.dataSource,
       capacity_source: context.capacitySource,
       capacity_basis: context.capacityBasis,
