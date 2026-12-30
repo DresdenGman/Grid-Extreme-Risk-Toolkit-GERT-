@@ -185,13 +185,28 @@ describe('homepage live fields', () => {
     expect(JSON.stringify(monitorDefaults)).not.toContain('800');
   });
 
+  it('keeps the load without an operating hour and drops capacity that has no hour', () => {
+    const view = interpretLive(null, {
+      current_load_mw: 61240.4,
+      capacity_mw: 72100,
+      timestamp: '2026-11-10T17:45:00Z',
+      data_source: 'official_live',
+      capacity_source: 'official_adequacy',
+      capacity_basis: 'ERCOT available generation capacity (NP3-763-CD)',
+    });
+    expect(view.load).toBe('61,240 MW');
+    expect(view.loadDetail).toBe('Official ERCOT · operating hour unavailable');
+    expect(view.asOfLabel).toBe(UNAVAILABLE);
+    expect(view.capacity).toBe(UNAVAILABLE);
+  });
+
   it('shows an external forecast and official ERCOT values, and drops clear-sky solar', () => {
     const view = interpretLive(
       {
         temperature: 18.24,
         wind_speed: 3.41,
         solar_irradiance: 120.2,
-        timestamp: '2026-11-10T15:41:00Z',
+        timestamp: '2026-11-10T17:41:00Z',
         data_source: 'external_forecast',
         provider: 'Open-Meteo',
         solar_source: 'external_forecast',
@@ -199,7 +214,9 @@ describe('homepage live fields', () => {
       {
         current_load_mw: 61240.4,
         capacity_mw: 72100,
-        timestamp: '2026-11-10T15:30:00Z',
+        timestamp: '2026-11-10T16:00:00Z',
+        operating_hour_end: '2026-11-10T16:00:00Z',
+        capacity_operating_hour_end: '2026-11-10T16:00:00Z',
         data_source: 'official_live',
         capacity_source: 'official_adequacy',
         capacity_basis: 'ERCOT available generation capacity (NP3-763-CD)',
@@ -208,9 +225,11 @@ describe('homepage live fields', () => {
     expect(view.weather).toBe('18.2°C · 3.4 m/s · 120 W/m²');
     expect(view.weatherDetail).toBe('Open-Meteo');
     expect(view.load).toBe('61,240 MW');
+    expect(view.loadDetail).toBe('Official ERCOT · Hour ending 10 Nov 2026, 10:00 CT');
     expect(view.capacity).toBe('72,100 MW');
     expect(view.capacityDetail).toContain('NP3-763-CD');
-    expect(view.asOfLabel).toBe('10 Nov 2026, 09:41');
+    // The As of label is the load's operating hour, not the later weather time.
+    expect(view.asOfLabel).toBe('10 Nov 2026, 10:00');
     expect(view.foot).toBe('Weather forecast · load official · capacity official');
 
     const clearSky = interpretLive(

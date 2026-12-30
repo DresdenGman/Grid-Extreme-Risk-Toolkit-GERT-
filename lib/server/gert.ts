@@ -659,13 +659,17 @@ export async function handleGertRequest(
         503,
       );
     }
+    // Utilization is only computed against same-hour official capacity.
+    const capacityIsOfficial = context.capacitySource === 'official_adequacy';
     return json({
       region: 'ERCOT_SYSTEM',
       current_load_mw: context.loadMw,
       capacity_mw: context.capacityMw,
-      utilization_percent: (context.loadMw / context.capacityMw) * 100,
+      utilization_percent: capacityIsOfficial ? (context.loadMw / context.capacityMw) * 100 : null,
       // The load's operating hour, not the fetch time.
       timestamp: context.loadObservedAt ?? new Date().toISOString(),
+      operating_hour_end: context.loadObservedAt ?? null,
+      capacity_operating_hour_end: capacityIsOfficial ? (context.loadObservedAt ?? null) : null,
       data_source: context.dataSource,
       capacity_source: context.capacitySource,
       capacity_basis: context.capacityBasis,

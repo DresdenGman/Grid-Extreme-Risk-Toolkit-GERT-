@@ -304,7 +304,7 @@ export const api = {
           region,
           current_load_mw: 45000,
           capacity_mw: 65000,
-          utilization_percent: 69.2,
+          utilization_percent: null,
           timestamp: new Date().toISOString(),
           data_source: 'estimated_fallback',
           capacity_source: 'configured_reference',

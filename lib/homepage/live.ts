@@ -41,6 +41,12 @@ function formatAsOf(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** Label for a load's operating hour, given the UTC instant at which the hour ends. */
+export function operatingHourLabel(iso: string | null | undefined): string | null {
+  const when = timestamp(iso);
+  return when === null ? null : `Hour ending ${formatAsOf(when)} CT`;
+}
+
 function formatMw(mw: number): string {
   return `${Math.round(mw).toLocaleString('en-US')} MW`;
 }
@@ -56,7 +62,8 @@ interface AcceptedWeather {
 interface AcceptedQuantity {
   text: string;
   detail: string;
-  timestamp: string;
+  // UTC instant at which the quantity's operating hour ends.
+  hour: string | null;
 }
 
 function acceptWeather(payload: unknown): AcceptedWeather | null {
@@ -86,18 +93,20 @@ function acceptWeather(payload: unknown): AcceptedWeather | null {
 function acceptLoad(payload: unknown): AcceptedQuantity | null {
   if (!isRecord(payload) || payload.data_source !== 'official_live') return null;
   const mw = finite(payload.current_load_mw);
-  const when = timestamp(payload.timestamp);
-  if (mw === null || mw < 0 || when === null) return null;
-  return { text: formatMw(mw), detail: 'Official ERCOT', timestamp: when };
+  if (mw === null || mw < 0) return null;
+  const hour = timestamp(payload.operating_hour_end);
+  const hourDetail = operatingHourLabel(hour) ?? 'operating hour unavailable';
+  return { text: formatMw(mw), detail: `Official ERCOT · ${hourDetail}`, hour };
 }
 
 function acceptCapacity(payload: unknown): AcceptedQuantity | null {
   if (!isRecord(payload) || payload.capacity_source !== 'official_adequacy') return null;
   const mw = finite(payload.capacity_mw);
   const basis = typeof payload.capacity_basis === 'string' ? payload.capacity_basis.trim() : '';
-  const when = timestamp(payload.timestamp);
-  if (mw === null || mw <= 0 || basis === '' || when === null) return null;
-  return { text: formatMw(mw), detail: basis, timestamp: when };
+  // Capacity is only shown with the operating hour it describes.
+  const hour = timestamp(payload.capacity_operating_hour_end);
+  if (mw === null || mw <= 0 || basis === '' || hour === null) return null;
+  return { text: formatMw(mw), detail: basis, hour };
 }
 
 export function footLine(flags: { weather: boolean; load: boolean; capacity: boolean }): string {
@@ -121,10 +130,8 @@ export function interpretLive(weatherPayload: unknown, loadPayload: unknown): Li
   const weather = acceptWeather(weatherPayload);
   const load = acceptLoad(loadPayload);
   const capacity = acceptCapacity(loadPayload);
-  const times = [weather?.timestamp, load?.timestamp, capacity?.timestamp].filter(
-    (value): value is string => Boolean(value),
-  );
-  const latest = times.sort().at(-1) ?? null;
+  // The As of label is the load's operating hour, not the fetch time.
+  const asOfHour = load?.hour ?? null;
 
   const weatherText = weather
     ? [
@@ -135,7 +142,7 @@ export function interpretLive(weatherPayload: unknown, loadPayload: unknown): Li
     : UNAVAILABLE;
 
   return {
-    asOfLabel: latest ? formatAsOf(latest) : UNAVAILABLE,
+    asOfLabel: asOfHour ? formatAsOf(asOfHour) : UNAVAILABLE,
     weather: weatherText,
     weatherDetail: weather?.provider ?? null,
     weatherLive: weather !== null,

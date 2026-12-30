@@ -125,8 +125,13 @@ export interface GridLoadResponse {
   region: string;
   current_load_mw: number;
   capacity_mw: number;
-  utilization_percent: number;
+  // Null unless capacity is official same-hour adequacy capacity.
+  utilization_percent: number | null;
   timestamp: string;
+  // End of the load's operating hour (UTC); null when the load has no keyed hour.
+  operating_hour_end?: string | null;
+  // End of the capacity's operating hour; null unless capacity is official.
+  capacity_operating_hour_end?: string | null;
   data_source: 'official_live' | 'estimated_fallback';
   capacity_source: 'official_adequacy' | 'configured_reference';
   capacity_basis: string;

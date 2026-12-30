@@ -361,6 +361,51 @@ def test_ercot_missing_credentials_returns_503(monkeypatch):
     assert "current_load_mw" not in body
 
 
+class _StubLoadAdapter:
+    def __init__(self, load):
+        self._load = load
+
+    async def fetch_current_load(self, region):
+        return self._load
+
+
+def _stub_load_response(monkeypatch, capacity_source, capacity_mw):
+    from datetime import timezone
+
+    import api.routes as routes
+    from data.base import GridLoadData
+
+    hour_end = datetime(2026, 11, 10, 16, 0, tzinfo=timezone.utc)
+    load = GridLoadData(
+        current_load_mw=41000.0,
+        capacity_mw=capacity_mw,
+        timestamp=hour_end,
+        region="ERCOT_NORTH",
+        source="official_live",
+        capacity_source=capacity_source,
+        capacity_basis="test capacity basis",
+    )
+    monkeypatch.setattr(routes, "get_data_adapter", lambda region: _StubLoadAdapter(load))
+    response = client.get("/load/current", params={"region": "ERCOT_NORTH"})
+    assert response.status_code == 200
+    return response.json(), hour_end.isoformat()
+
+
+def test_load_route_withholds_utilization_without_same_hour_capacity(monkeypatch):
+    body, hour_end = _stub_load_response(monkeypatch, "configured_reference", 65000.0)
+    assert body["utilization_percent"] is None
+    assert body["capacity_source"] == "configured_reference"
+    assert body["operating_hour_end"] == hour_end
+    assert body["capacity_operating_hour_end"] is None
+
+
+def test_load_route_reports_utilization_and_capacity_hour_for_official_capacity(monkeypatch):
+    body, hour_end = _stub_load_response(monkeypatch, "official_adequacy", 65000.0)
+    assert body["utilization_percent"] == pytest.approx(41000.0 / 65000.0 * 100)
+    assert body["operating_hour_end"] == hour_end
+    assert body["capacity_operating_hour_end"] == hour_end
+
+
 def test_api_predict_rejects_invalid_region():
     """Test that invalid region returns 422 with supported regions listed."""
     payload = {
