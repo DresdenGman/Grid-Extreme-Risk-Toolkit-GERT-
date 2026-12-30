@@ -109,7 +109,7 @@ Anyone can drop a JSON file of quantile forecasts into [`arena/inbox/`](arena/in
 
 ![The /observatory page: status, bulletin, forecast band, reserve-margin odds, gate, arena and hindcast](docs/assets/observatory/shot-observatory-full.png)
 
-`/observatory` reads only the published JSON. It shows the last cycle and chain head, the seven-day bulletin, the official forecast with GERT's band, the tightest hours by margin, the gate state, the arena leaderboard and the hindcasts. The copy in [`public/observatory/`](public/observatory/) is the first real cycle; point `NEXT_PUBLIC_OBSERVATORY_URL` at the ledger branch to serve live data.
+`/observatory` reads only the published JSON. It shows the last cycle and chain head, the seven-day bulletin, the official forecast with GERT's band, the tightest hours by margin, the gate state, the arena leaderboard and the hindcasts. Expand **View hourly forecasts** for ERCOT's official load and GERT's P50, P90, P95, P99 and P99.9 in MW. Forecasts and tightest hours use hour endings in US Central time. The copy in [`public/observatory/`](public/observatory/) is the first real cycle; point `NEXT_PUBLIC_OBSERVATORY_URL` at the ledger branch to serve live data.
 
 ### What is not done yet
 

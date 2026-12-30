@@ -104,7 +104,7 @@ v1.4 只在一个固定的 96 小时窗口上评判——在那里，即便是�
 
 ![/observatory 页面：状态、公报、预测区间、裕度概率、门控、竞技场与历史推演](docs/assets/observatory/shot-observatory-full.png)
 
-`/observatory` 只读取已发布的 JSON：最近一次周期与链头、七日公报、官方预测与 GERT 区间、按裕度排序的最紧张小时、门控状态、竞技场排行榜和历史推演。[`public/observatory/`](public/observatory/) 中是第一次真实运行的副本；把 `NEXT_PUBLIC_OBSERVATORY_URL` 指向账本分支即可显示实时数据。
+`/observatory` 只读取已发布的 JSON：最近一次周期与链头、七日公报、官方预测与 GERT 区间、按裕度排序的最紧张小时、门控状态、竞技场排行榜和历史推演。展开 **View hourly forecasts** 可逐小时查看 ERCOT 官方负荷预测和 GERT 的 P50、P90、P95、P99、P99.9（单位为 MW）。预测和最紧张小时均以美国中部时间标注每小时的结束时刻。[`public/observatory/`](public/observatory/) 中是第一次真实运行的副本；把 `NEXT_PUBLIC_OBSERVATORY_URL` 指向账本分支即可显示实时数据。
 
 ### 尚未完成的部分
 
