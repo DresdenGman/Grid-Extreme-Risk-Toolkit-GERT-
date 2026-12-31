@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-31T07:22:48Z",
+ "generated_at": "2026-12-31T20:14:02Z",
  "observation_policy": "first",
  "rows": [
   {
@@ -7,10 +7,10 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "0-6h",
    "tau": 0.5,
-   "n": 64,
+   "n": 72,
    "coverage": 0.5,
    "coverage_error": 0.0,
-   "mean_pinball": 303.2477265625004,
+   "mean_pinball": 297.1031736111115,
    "longest_exceedance_run": 5
   },
   {
@@ -18,32 +18,32 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "24-48h",
    "tau": 0.5,
-   "n": 39,
-   "coverage": 0.1794871794871795,
-   "coverage_error": -0.3205128205128205,
-   "mean_pinball": 465.31751282051266,
-   "longest_exceedance_run": 20
+   "n": 45,
+   "coverage": 0.15555555555555556,
+   "coverage_error": -0.34444444444444444,
+   "mean_pinball": 464.01183333333313,
+   "longest_exceedance_run": 26
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "48-96h",
    "tau": 0.5,
-   "n": 17,
-   "coverage": 0.11764705882352941,
-   "coverage_error": -0.38235294117647056,
-   "mean_pinball": 404.89702941176523,
-   "longest_exceedance_run": 8
+   "n": 22,
+   "coverage": 0.09090909090909091,
+   "coverage_error": -0.40909090909090906,
+   "mean_pinball": 420.404772727273,
+   "longest_exceedance_run": 10
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "6-24h",
    "tau": 0.5,
-   "n": 44,
-   "coverage": 0.25,
-   "coverage_error": -0.25,
-   "mean_pinball": 517.3316363636364,
+   "n": 50,
+   "coverage": 0.28,
+   "coverage_error": -0.21999999999999997,
+   "mean_pinball": 493.50422,
    "longest_exceedance_run": 13
   },
   {
@@ -51,11 +51,11 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "96-168h",
    "tau": 0.5,
-   "n": 8,
-   "coverage": 0.0,
-   "coverage_error": -0.5,
-   "mean_pinball": 884.7399999999998,
-   "longest_exceedance_run": 8
+   "n": 15,
+   "coverage": 0.06666666666666667,
+   "coverage_error": -0.43333333333333335,
+   "mean_pinball": 796.9556666666666,
+   "longest_exceedance_run": 11
   }
  ]
 }

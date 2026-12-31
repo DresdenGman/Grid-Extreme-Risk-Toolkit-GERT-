@@ -1,5 +1,5 @@
 {
- "issued_at": "2026-12-31T07:22:48Z",
+ "issued_at": "2026-12-31T20:14:02Z",
  "level": "UNAVAILABLE",
  "p_any_below_2500": null,
  "p_any_shortfall": null,
@@ -8,9 +8,9 @@
  "text": [
   "Seven-day outlook level: UNAVAILABLE.",
   "The reserve-margin outlook could not be computed this cycle, so no probabilities are published. This is not a statement that conditions are safe.",
-  "Highest official forecast: 54,202 MW (Wed Jan 6, hour ending 8 AM CST).",
+  "Highest official forecast: 52,984 MW (Mon Jan 4, hour ending 7 PM CST).",
   "Model status: calibration not yet demonstrated on the live ledger (gate undecided); numbers are provisional.",
   "Supply-side figures rest on stated assumptions; this is research decision support, not an ERCOT notice."
  ],
- "sha256": "4532887d550c2b9892b536701db393a2e6b0afc696bd039afa3fee10dc5b3cf3"
+ "sha256": "6965e57854477e89ae98b2e13e46ab41948f30e646dabd7b5fde596f8ea35ee0"
 }
