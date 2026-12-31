@@ -300,6 +300,74 @@ def test_cycle_publishes_unavailable_without_trained_layer(tmp_path):
     _assert_unavailable_published(public)
 
 
+def run_cli_cycle(tmp_path, monkeypatch, fetcher):
+    monkeypatch.setattr(run, "LiveFetcher", lambda: fetcher)
+    monkeypatch.setattr(run, "utc_now", lambda: fetcher.now)
+    public = tmp_path / "public"
+    code = run.main(["cycle", "--data", str(tmp_path), "--public", str(public),
+                     "--arena-inbox", str(tmp_path / "none")])
+    return code, json.loads((public / "status.json").read_text())["this_cycle"]
+
+
+def test_source_outage_is_recorded_before_failing_and_resets_on_recovery(tmp_path, monkeypatch):
+    class Outage(FakeFetcher):
+        def unavailable(self, *args):
+            raise TimeoutError("simulated outage")
+
+        ercot_latest = ercot_recent = ensemble = unavailable
+
+    sources = {"official", "actual", "adequacy", "wind", "solar", "weather"}
+    for i, expected in enumerate([0, 3, 3]):
+        code, result = run_cli_cycle(tmp_path, monkeypatch, Outage(T0 + timedelta(hours=6 * i)))
+        assert code == expected
+        assert result["source_health"] == {
+            name: {"status": "failed", "failing_since": iso(T0), "consecutive_failures": i + 1}
+            for name in sources
+        }
+        records = list(Ledger(tmp_path / "ledger").records(kind="source_health"))
+        assert len(records) == i + 1
+        assert records[-1]["payload"] == result["source_health"]
+        (tmp_path / "public" / "status.json").unlink()  # the ledger carries the streak
+
+    code, result = run_cli_cycle(tmp_path, monkeypatch, FakeFetcher(T0 + timedelta(hours=18)))
+    assert code == 0
+    assert result["source_health"] == {
+        name: {"status": "ok", "failing_since": None, "consecutive_failures": 0}
+        for name in sources
+    }
+    later = T0 + timedelta(days=1)
+    code, result = run_cli_cycle(tmp_path, monkeypatch, Outage(later))
+    assert code == 0
+    assert result["source_health"]["actual"]["failing_since"] == iso(later)
+    assert run.main(["verify", "--data", str(tmp_path)]) == 0
+
+
+@pytest.mark.parametrize("missing", ["official", "actual", "weather"])
+def test_empty_source_counts_even_when_bytes_arrived(tmp_path, monkeypatch, missing):
+    class EmptyReport(FakeFetcher):
+        def ercot_latest(self, report):
+            if missing == "official" and report == ercot_mis.LOAD_FORECAST:
+                return self._doc(report), zipped(forecast_csv(self.now, 0))
+            return super().ercot_latest(report)
+
+        def ercot_recent(self, report, count):
+            if missing == "actual":
+                return [(self._doc(report), zipped("OperDay,HourEnding,TOTAL,DSTFlag\n"))]
+            return super().ercot_recent(report, count)
+
+        def ensemble(self):
+            if missing == "weather":
+                raw = json.dumps({"hourly": {"time": [iso(self.now)]}}).encode()
+                return [open_meteo.RawWeather(raw, {"point": "NORTH"})]
+            return super().ensemble()
+
+    for i in range(2):
+        code, result = run_cli_cycle(tmp_path, monkeypatch, EmptyReport(T0 + timedelta(hours=6 * i)))
+        assert result["snapshots"][missing] > 0
+        assert [k for k, v in result["source_health"].items() if v["status"] == "failed"] == [missing]
+        assert code == (3 if i and missing != "weather" else 0)
+
+
 def test_cycle_end_to_end(tmp_path):
     data, public = tmp_path / "data", tmp_path / "public"
     trained_layer(data)
