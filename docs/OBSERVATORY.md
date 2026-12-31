@@ -56,6 +56,25 @@ Time convention: every timestamp is the UTC instant at which the hour ends.
 EIA's `period` and ERCOT's converted `HourEnding` agree (checked on
 2026-12-10: EIA `T07` = 49,590 MW, ERCOT 12/10 HE01 = 49,603.72 MW).
 
+### Source health
+
+Each cycle writes `this_cycle.source_health` in `status.json` and the
+same six entries in a `source_health` ledger record. The observatory page
+shows which inputs were available at that cycle. Older copies without a
+health record show that it was unreported.
+
+An `ok` source supplied parsed data. An unchanged daily actual-load report
+still counts, but an empty file does not. A failed source carries its first
+failure time in UTC and a count of consecutive failed cycles. A successful
+read resets both fields for that source.
+
+If either the official load forecast or actual load is missing for two
+consecutive cycles, `python -m observatory.run cycle` finishes writing
+the evidence and exits with code 3. The scheduled job verifies and publishes
+the ledger before reporting this failure. A single miss or a missing
+optional source is visible without failing the job. Always check the issue
+time on a forecast or bulletin, as the last copy can survive a failed fetch.
+
 ## The ledger
 
 `observatory/ledger.py`. These are the rules, enforced on write and

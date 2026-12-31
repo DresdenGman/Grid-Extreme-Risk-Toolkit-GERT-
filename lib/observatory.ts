@@ -47,6 +47,13 @@ export type GateDecision = {
 export type ObservatoryData = {
   status: null | {
     generated_at: string;
+    this_cycle?: {
+      source_health?: Record<string, {
+        status: 'ok' | 'failed';
+        failing_since: string | null;
+        consecutive_failures: number;
+      }>;
+    };
     ledger: { records: number; head: string; records_by_kind: Record<string, number> };
     gate_overall: string;
     model: { id: string; trained: boolean; metadata: Record<string, unknown> };

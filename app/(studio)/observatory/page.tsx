@@ -33,6 +33,47 @@ function hourEnding(iso: string) {
   return Number.isFinite(time) ? centralTime.format(time) : '—';
 }
 
+const sourceNames: Record<string, string> = {
+  official: 'ERCOT load forecast',
+  actual: 'ERCOT actual load',
+  adequacy: 'ERCOT system adequacy',
+  wind: 'ERCOT wind',
+  solar: 'ERCOT solar',
+  weather: 'Open-Meteo ensemble',
+};
+
+function SourceHealth({ status }: { status: NonNullable<ObservatoryData['status']> }) {
+  const sources = status.this_cycle?.source_health;
+  if (!sources || !Object.keys(sources).length) {
+    return <p className="mt-4 text-sm text-[#514e48]">This cycle did not report source health.</p>;
+  }
+  return (
+    <section aria-labelledby="sources-heading" className="mt-5">
+      <h2 id="sources-heading" className="technical-label text-[#514e48]">Source health at last cycle</h2>
+      <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        {Object.entries(sources).map(([name, source]) => (
+          <div key={name} className="border-t border-black/20 py-2">
+            <dt className="font-semibold">{sourceNames[name] ?? name}</dt>
+            {source.status === 'ok' ? (
+              <dd className="text-[#2f6b4f]">OK</dd>
+            ) : (
+              <dd className="text-[#a83400]">
+                Failed for {source.consecutive_failures} {source.consecutive_failures === 1 ? 'cycle' : 'cycles'}
+                {source.failing_since && <> since <time dateTime={source.failing_since}>{hourEnding(source.failing_since)}</time></>}
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+      {sources.official?.status === 'failed' && (
+        <p className="mt-2 border border-amber-700 bg-amber-50 p-3 text-sm">
+          No new ERCOT load forecast arrived. Any forecast or bulletin below is from an earlier cycle.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const forecastColumns = [
   ['official_mw', 'ERCOT official'],
   ['gert_q50', 'P50'],
@@ -133,6 +174,7 @@ export default function ObservatoryPage() {
             <span className="font-mono">python -m observatory.run cycle</span> or set <span className="font-mono">NEXT_PUBLIC_OBSERVATORY_URL</span>.
           </p>
         )}
+        {status && <SourceHealth status={status} />}
       </header>
 
       {bulletin && (

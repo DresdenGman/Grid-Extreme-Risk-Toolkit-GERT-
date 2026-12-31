@@ -1,4 +1,4 @@
-"""The observatory cycle, run hourly by ``.github/workflows/observatory.yml``.
+"""The observatory cycle, run every six hours by ``.github/workflows/observatory.yml``.
 
     python -m observatory.run cycle --data ledger-data --public public/observatory
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -35,6 +36,7 @@ from observatory.timeutil import floor_hour, iso, parse_utc, utc_now
 from observatory.uncertainty import MODEL_ID, FeatureRow, UncertaintyLayer
 
 REGION = "ERCOT_SYSTEM"
+SOURCE_OUTAGE_EXIT = 3  # completed cycle, publish its evidence before failing the job
 ISSUE_HOURS_UTC = (0, 6, 12, 18)
 HORIZONS_H = (1, 2, 3, 6, 12, 18, 24, 30, 36, 48, 72, 96, 120, 144, 168)
 OFFICIAL = ("ercot-official", "np3-561-cd-seven-day")
@@ -112,10 +114,38 @@ def snapshot(fetcher: Fetcher, store: SnapshotStore, now: datetime, log: Callabl
         for item in raw_points:
             ref = store.put(item.raw, source="open-meteo-ensemble", request=item.request, fetched_at=now)
             inputs.hashes.setdefault("weather", []).append(ref.sha256)
-        inputs.ensemble = open_meteo.parse_ensemble({r.request["point"]: r.raw for r in raw_points})
+        ensemble = open_meteo.parse_ensemble({r.request["point"]: r.raw for r in raw_points})
+        if ensemble.members.shape[1:] != (len(ensemble.times),) or not np.isfinite(ensemble.members).any():
+            raise ValueError("no usable ensemble temperatures")
+        inputs.ensemble = ensemble
     except Exception as exc:
         log(f"snapshot weather: {type(exc).__name__}: {exc}")
     return inputs
+
+
+def record_source_health(ledger: Ledger, inputs: Inputs, now: datetime) -> dict[str, dict[str, Any]]:
+    """Track parsed inputs. A repeated daily actual-load report is still available."""
+    available = {
+        "official": any(parse_utc(t) > now for t in inputs.official),
+        "actual": any(parse_utc(t) <= now for t in inputs.actual),
+        "adequacy": bool(inputs.adequacy),
+        "wind": any(row.forecast_mw is not None for row in inputs.wind.values()),
+        "solar": any(row.forecast_mw is not None for row in inputs.solar.values()),
+        "weather": inputs.ensemble is not None,
+    }
+    previous = {}
+    for record in ledger.records(kind="source_health"):
+        previous = record["payload"]
+    health = {}
+    for name, ok in available.items():
+        last = previous.get(name, {})
+        health[name] = {
+            "status": "ok" if ok else "failed",
+            "failing_since": None if ok else last.get("failing_since") or iso(now),
+            "consecutive_failures": 0 if ok else last.get("consecutive_failures", 0) + 1,
+        }
+    ledger.append_document("source_health", health, written_at=now)
+    return health
 
 
 def observe(ledger: Ledger, inputs: Inputs, now: datetime) -> int:
@@ -392,6 +422,7 @@ def cycle(
 
     state_dir.mkdir(parents=True, exist_ok=True)
     tracker_path.write_text(json.dumps(tracker.to_json(), indent=1) + "\n")
+    health = record_source_health(ledger, inputs, now)
     verified = ledger.verify()
     corrupt = set(store.verify())
     missing = sorted({h for hs in inputs.hashes.values() for h in hs if h in corrupt})
@@ -399,6 +430,7 @@ def cycle(
         "generated_at": iso(now),
         "ledger": verified | {"records_by_kind": _count_kinds(ledger)},
         "this_cycle": {
+            "source_health": health,
             "observations_written": observed,
             "tracker_updates": learned,
             "forecasts_written": issued,
@@ -440,6 +472,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "cycle":
         status = cycle(Path(args.data), Path(args.public), force_issue=args.force_issue, arena_inbox=Path(args.arena_inbox))
         print(json.dumps({"ledger": status["ledger"], "this_cycle": status["this_cycle"] | {"arena": len(status["this_cycle"]["arena"])}, "gate": status["gate_overall"]}, indent=1))
+        health = status["this_cycle"]["source_health"]
+        missing = [name for name in ("official", "actual") if health[name]["consecutive_failures"] >= 2]
+        if missing:
+            print(f"Missing for at least two consecutive cycles: {', '.join(missing)}", file=sys.stderr)
+            return SOURCE_OUTAGE_EXIT
         return 0
     result = Ledger(Path(args.data) / "ledger").verify()
     bad = SnapshotStore(Path(args.data) / "snapshots").verify()

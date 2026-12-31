@@ -32,8 +32,35 @@ describe('observatory data provenance', () => {
     const { default: Page } = await import('../../app/(studio)/observatory/page');
     render(<Page />);
     await screen.findByText('Last cycle');
+    expect(screen.getByText('This cycle did not report source health.')).toBeInTheDocument();
     expect(Boolean(screen.queryByText('Stale'))).toBe(stale);
     expect(Boolean(screen.queryByText('Local copy, not live'))).toBe(local);
+  });
+
+  it('distinguishes a missing forecast from a healthy feed and dates the outage', async () => {
+    const since = '2026-12-27T06:00:00Z';
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('status.json')
+      ? Response.json({
+        generated_at: new Date(now).toISOString(),
+        ledger: { records: 2, head: 'abc', records_by_kind: {} },
+        gate_overall: 'undecided',
+        this_cycle: { source_health: {
+          official: { status: 'failed', failing_since: since, consecutive_failures: 2 },
+          actual: { status: 'ok', failing_since: null, consecutive_failures: 0 },
+          weather: { status: 'failed', failing_since: new Date(now).toISOString(), consecutive_failures: 1 },
+        } },
+      })
+      : new Response(null, { status: 404 })));
+    vi.resetModules();
+    const { default: Page } = await import('../../app/(studio)/observatory/page');
+    render(<Page />);
+    await screen.findByRole('heading', { name: 'Source health at last cycle' });
+    const forecast = screen.getByText('ERCOT load forecast').nextElementSibling;
+    expect(forecast).toHaveTextContent('Failed for 2 cycles since');
+    expect(forecast?.querySelector('time')).toHaveAttribute('datetime', since);
+    expect(screen.getByText('ERCOT actual load').nextElementSibling).toHaveTextContent('OK');
+    expect(screen.getByText('Open-Meteo ensemble').nextElementSibling).toHaveTextContent('Failed for 1 cycle since');
+    expect(screen.getByText(/No new ERCOT load forecast arrived/)).toBeInTheDocument();
   });
 });
 
