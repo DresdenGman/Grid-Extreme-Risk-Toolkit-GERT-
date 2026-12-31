@@ -1,16 +1,16 @@
 {
- "issued_at": "2026-12-30T19:54:31Z",
- "level": "LOW",
- "p_any_below_2500": 0.0,
- "p_any_shortfall": 0.0,
+ "issued_at": "2026-12-31T07:22:48Z",
+ "level": "UNAVAILABLE",
+ "p_any_below_2500": null,
+ "p_any_shortfall": null,
  "tightest_hour": null,
  "gate": "undecided",
  "text": [
-  "Seven-day outlook level: LOW.",
-  "Chance that the reserve margin drops below 2,500 MW at least once: <0.1%; chance of any supply shortfall: <0.1%.",
-  "Highest official forecast: 55,068 MW (Wed Dec 30, hour ending 7 PM CST); GERT's 1-in-100 upper bound for that hour is 55,068 MW.",
+  "Seven-day outlook level: UNAVAILABLE.",
+  "The reserve-margin outlook could not be computed this cycle, so no probabilities are published. This is not a statement that conditions are safe.",
+  "Highest official forecast: 54,202 MW (Wed Jan 6, hour ending 8 AM CST).",
   "Model status: calibration not yet demonstrated on the live ledger (gate undecided); numbers are provisional.",
   "Supply-side figures rest on stated assumptions; this is research decision support, not an ERCOT notice."
  ],
- "sha256": "7b36fed847bf631686e155b925c81138c7c3c5de68d7141833daa179f89e3aad"
+ "sha256": "4532887d550c2b9892b536701db393a2e6b0afc696bd039afa3fee10dc5b3cf3"
 }
