@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FanHour } from '@/lib/observatory';
 
@@ -101,6 +101,64 @@ describe('observatory gate section', () => {
   it('says so when gates.json cannot be parsed', async () => {
     await renderWithGates('{"results": [{"estimate": NaN}]}');
     expect(screen.getByRole('alert')).toHaveTextContent('gates.json was found but could not be read');
+  });
+});
+
+describe('observatory arena', () => {
+  const entry = {
+    issuer: 'arena:team', model_id: 'entry-one', rank: 1, common_targets: 24,
+    mean_quantile_score: 9, top_quantile_coverage: 0.875,
+  };
+  const reference = { issuer: 'gert-baseline', model_id: 'test-reference' };
+
+  async function renderBoard(rows: unknown[], paired = true) {
+    const body = {
+      buckets: { '24-48h': rows },
+      ...(paired && { skill_reference: reference, minimum_paired_hours: 24 }),
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('leaderboard.json')
+      ? new Response(JSON.stringify(body))
+      : new Response(null, { status: 404 })));
+    vi.resetModules();
+    const { default: Page } = await import('../../app/(studio)/observatory/page');
+    render(<Page />);
+    await screen.findByText('Same ledger. Same referee. Anyone can enter.');
+  }
+
+  it('explains per-entry hours and shows positive, zero and negative skill', async () => {
+    await renderBoard([
+      { ...entry, skill_vs_reference: 0.1 },
+      { ...entry, ...reference, rank: 2, skill_vs_reference: 0, common_targets: 48, top_quantile_coverage: 1 },
+      { ...entry, model_id: 'entry-two', rank: 3, skill_vs_reference: -0.25, top_quantile_coverage: 0 },
+    ]);
+    expect(screen.getByText(/Hours can differ across rows/)).toBeInTheDocument();
+    expect(screen.getByText(/gert-baseline.*test-reference/)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Paired hours' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'arena:team entry-one' })).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /entry-one/ })).getByText('10%')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /test-reference/ })).getByText('0%')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /entry-two/ })).getByText('-25%')).toBeInTheDocument();
+    expect(screen.getByText('87.5%')).toBeInTheDocument();
+  });
+
+  it('keeps short overlaps visible and distinguishes a zero reference loss', async () => {
+    await renderBoard([
+      { ...entry, rank: null, common_targets: 1, skill_vs_reference: null,
+        mean_quantile_score: null, top_quantile_coverage: null },
+      { ...entry, model_id: 'entry-two', rank: null, skill_vs_reference: null },
+    ]);
+    const short = screen.getByRole('row', { name: /entry-one/ });
+    expect(short).toHaveTextContent('Not ranked yet');
+    expect(within(short).getByRole('cell', { name: '1' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /entry-two/ })).not.toHaveTextContent('Not ranked yet');
+    expect(screen.getByText(/reference loss is zero/i)).toBeInTheDocument();
+  });
+
+  it('keeps older snapshots labelled with the all-entry comparison', async () => {
+    await renderBoard([entry], false);
+    expect(screen.getByRole('columnheader', { name: 'Common hours' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Skill' })).toBeNull();
+    expect(screen.getByText(/earlier.*all ranked entries/i)).toBeInTheDocument();
   });
 });
 

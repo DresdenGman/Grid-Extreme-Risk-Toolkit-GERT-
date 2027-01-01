@@ -71,7 +71,18 @@ export type ObservatoryData = {
     results: { issuer: string; model_id: string; overall: string; decisions: GateDecision[] }[];
   };
   leaderboard: null | {
-    buckets: Record<string, { rank: number; issuer: string; model_id: string; common_targets: number; mean_quantile_score: number | null; top_quantile_coverage: number | null }[]>;
+    // Older snapshots compare all entrants at once and have no reference or skill.
+    skill_reference?: { issuer: string; model_id: string };
+    minimum_paired_hours?: number;
+    buckets: Record<string, {
+      rank: number | null;
+      issuer: string;
+      model_id: string;
+      common_targets: number;
+      mean_quantile_score: number | null;
+      top_quantile_coverage: number | null;
+      skill_vs_reference?: number | null;
+    }[]>;
   };
   bulletin: null | { issued_at: string; level: string; text: string[] };
   hindcast: null | { cases: { case_id: string; title: string; sample?: string; summary?: Record<string, number>; error?: string }[] };

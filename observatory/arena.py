@@ -41,12 +41,14 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
+from observatory.gates import load_spec
 from observatory.ledger import Forecast, Ledger
-from observatory.scoring import quantile_score
+from observatory.scoring import ScoredQuantile, quantile_score
 from observatory.timeutil import parse_utc
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")
 REQUIRED_LEVELS = ("0.5", "0.9", "0.95", "0.99")
+MIN_PAIRED_HOURS = 24
 REGIONS = ("ERCOT_SYSTEM",)
 MAX_TARGETS = 400
 MAX_HORIZON_H = 168
@@ -195,8 +197,17 @@ def ingest(inbox: Path, ledger: Ledger, state_path: Path, now: datetime) -> list
     return reports
 
 
-def leaderboard(rows: Sequence[Any], bucket: str, min_targets: int = 24) -> list[dict[str, Any]]:
-    """Rank issuers on the required quantiles over the hours they all forecast."""
+def leaderboard(
+    rows: Sequence[ScoredQuantile],
+    bucket: str,
+    min_targets: int = MIN_PAIRED_HOURS,
+    *,
+    skill_reference: Mapping[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Compare each model with the fixed reference on that pair's own hours."""
+    if skill_reference is None:
+        spec, _ = load_spec()
+        skill_reference = spec["skill_reference"]
     per_model: dict[tuple[str, str], dict[str, dict[float, float]]] = {}
     observed: dict[str, float] = {}
     for r in rows:
@@ -209,31 +220,39 @@ def leaderboard(rows: Sequence[Any], bucket: str, min_targets: int = 24) -> list
         key: {t: q for t, q in targets.items() if required <= set(q)}
         for key, targets in per_model.items()
     }
-    eligible = {k: v for k, v in full.items() if len(v) >= min_targets}
-    if not eligible:
-        return []
-    common = set.intersection(*(set(v) for v in eligible.values()))
     levels = sorted(required)
+    reference = full.get((skill_reference["issuer"], skill_reference["model_id"]), {})
+    reference_loss = {
+        t: quantile_score(levels, [q[level] for level in levels], observed[t])
+        for t, q in reference.items()
+    }
     board: list[dict[str, Any]] = []
-    for (issuer, model_id), targets in eligible.items():
-        scores = []
-        hits99 = []
-        for t in sorted(common):
-            q = targets[t]
-            scores.append(quantile_score(levels, [q[level] for level in levels], observed[t]))
-            hits99.append(observed[t] <= q[0.99])
+    for (issuer, model_id), targets in full.items():
+        paired = targets.keys() & reference.keys()
+        n = len(paired)
+        mean_loss = coverage = skill = None
+        if n and n >= min_targets:
+            mean_loss = math.fsum(
+                quantile_score(levels, [targets[t][level] for level in levels], observed[t])
+                for t in paired
+            ) / n
+            ref_loss = math.fsum(reference_loss[t] for t in paired) / n
+            coverage = sum(observed[t] <= targets[t][0.99] for t in paired) / n
+            if ref_loss > 0:
+                skill = 1 - mean_loss / ref_loss
         board.append(
             {
                 "issuer": issuer,
                 "model_id": model_id,
-                "common_targets": len(common),
-                "mean_quantile_score": round(sum(scores) / len(scores), 2) if scores else None,
-                "top_quantile_coverage": round(sum(hits99) / len(hits99), 4) if hits99 else None,
+                "common_targets": n,
+                "mean_quantile_score": round(mean_loss, 2) if mean_loss is not None else None,
+                "top_quantile_coverage": round(coverage, 4) if coverage is not None else None,
+                "skill_vs_reference": skill,
             }
         )
-    board.sort(key=lambda e: (e["mean_quantile_score"] is None, e["mean_quantile_score"]))
+    board.sort(key=lambda e: (e["skill_vs_reference"] is not None, e["skill_vs_reference"]), reverse=True)
     for rank, entry in enumerate(board, start=1):
-        entry["rank"] = rank
+        entry["rank"] = rank if entry["skill_vs_reference"] is not None else None
     return board
 
 

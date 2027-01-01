@@ -344,11 +344,19 @@ def score_and_publish(ledger: Ledger, public: Path, spec: dict[str, Any], spec_h
             entry["skill_vs_reference"] = float(1 - own.mean() / ref.mean()) if ref.mean() > 0 else None
     candidates = sorted({(r.issuer, r.model_id) for r in rows if r.issuer == "gert" or r.issuer.startswith("arena:")})
     gate_results = [gates.evaluate(rows, issuer, model_id, spec) for issuer, model_id in candidates]
-    boards = {bucket: arena.leaderboard(rows, bucket) for _, _, bucket in scoring.HORIZON_BUCKETS}
+    boards = {
+        bucket: arena.leaderboard(rows, bucket, skill_reference=reference)
+        for _, _, bucket in scoring.HORIZON_BUCKETS
+    }
     public.mkdir(parents=True, exist_ok=True)
     _write(public / "scores.json", {"generated_at": iso(now), "observation_policy": spec["observation_policy"], "rows": summary})
     _write(public / "gates.json", {"generated_at": iso(now), "spec_version": spec["version"], "spec_sha256": spec_hash, "results": gate_results})
-    _write(public / "leaderboard.json", {"generated_at": iso(now), "buckets": boards})
+    _write(public / "leaderboard.json", {
+        "generated_at": iso(now),
+        "skill_reference": reference,
+        "minimum_paired_hours": arena.MIN_PAIRED_HOURS,
+        "buckets": boards,
+    })
     return {"scored_quantiles": len(rows), "gates": gate_results}
 
 

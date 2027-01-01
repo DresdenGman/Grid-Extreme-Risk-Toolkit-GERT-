@@ -103,7 +103,9 @@ Four historical cases are replayed with the same pipeline, using only informatio
 
 ![Forecasters submit to the same ledger and are ranked by the same rules](docs/assets/observatory/arena.svg)
 
-Anyone can drop a JSON file of quantile forecasts into [`arena/inbox/`](arena/inbox/) by pull request. The `arena-check` workflow validates it, the next cycle writes it into the ledger (refusing any hour that has already started) and it is scored on the same observations and gates as ERCOT and GERT. The leaderboard compares entries only on hours they all covered.
+Anyone can drop a JSON file of quantile forecasts into [`arena/inbox/`](arena/inbox/) by pull request. The `arena-check` workflow validates it, the next cycle writes it into the ledger (refusing any hour that has already started) and it is scored on the same observations and gates as ERCOT and GERT.
+
+The [leaderboard](arena/README.md#how-you-are-scored) pairs each entry with the fixed reference in its lead-time bucket. **Hours can differ across rows.** Each entry needs at least 24 paired hours to rank. A skill of 10% means its mean pinball loss was 10% lower than the reference's on that entry's own hours.
 
 ### 8 · The page
 
