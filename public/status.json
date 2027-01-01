@@ -1,17 +1,50 @@
 {
- "generated_at": "2026-12-31T20:14:02Z",
+ "generated_at": "2027-01-01T07:39:15Z",
  "ledger": {
-  "records": 585,
-  "head": "55b2408f8b53c0924e4cf74320df72eb9b19782ae5912118150c10683fbf17af",
+  "records": 602,
+  "head": "7d22942b639883cdb868f847457b02db16496d6c9943488bed24acd418263077",
   "records_by_kind": {
    "gate_spec": 1,
    "observation": 264,
-   "forecast": 300,
-   "bulletin": 20
+   "forecast": 315,
+   "bulletin": 21,
+   "source_health": 1
   }
  },
  "this_cycle": {
-  "observations_written": 24,
+  "source_health": {
+   "official": {
+    "status": "ok",
+    "failing_since": null,
+    "consecutive_failures": 0
+   },
+   "actual": {
+    "status": "ok",
+    "failing_since": null,
+    "consecutive_failures": 0
+   },
+   "adequacy": {
+    "status": "ok",
+    "failing_since": null,
+    "consecutive_failures": 0
+   },
+   "wind": {
+    "status": "ok",
+    "failing_since": null,
+    "consecutive_failures": 0
+   },
+   "solar": {
+    "status": "ok",
+    "failing_since": null,
+    "consecutive_failures": 0
+   },
+   "weather": {
+    "status": "ok",
+    "failing_since": null,
+    "consecutive_failures": 0
+   }
+  },
+  "observations_written": 0,
   "tracker_updates": 0,
   "forecasts_written": 15,
   "arena": [],
