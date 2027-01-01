@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pytest
 
-from observatory import adequacy, arena, bulletin, run
-from observatory.ledger import Forecast, Ledger
+from observatory import adequacy, arena, bulletin, gates, run
+from observatory.ledger import Forecast, Ledger, Observation
 from observatory.scoring import join
 from observatory.sources import eia930, ercot_mis, open_meteo
 from observatory.timeutil import iso
@@ -205,7 +205,7 @@ def test_arena_ingest_refuses_hours_already_started(tmp_path):
     assert ledger.forecasts()[0]["issuer"] == "arena:lonestar-stats"
 
 
-def test_leaderboard_ranks_on_common_support(tmp_path):
+def test_leaderboard_ranks_by_skill_on_paired_hours(tmp_path):
     ledger = Ledger(tmp_path)
     observed = {}
     for h in range(1, 31):
@@ -214,8 +214,10 @@ def test_leaderboard_ranks_on_common_support(tmp_path):
         for issuer, width in (("sharp", 500), ("vague", 5000)):
             ledger.append_forecast(Forecast(issuer, "m", "ERCOT_SYSTEM", T0, target,
                 {0.5: 50000, 0.9: 50000 + width, 0.95: 50000 + 1.2 * width, 0.99: 50000 + 1.5 * width}), written_at=T0)
-    board = arena.leaderboard(join(ledger.forecasts(), observed), "24-48h")
+    board = arena.leaderboard(join(ledger.forecasts(), observed), "24-48h",
+                              skill_reference={"issuer": "sharp", "model_id": "m"})
     assert [e["issuer"] for e in board] == ["sharp", "vague"]
+    assert [e["skill_vs_reference"] for e in board] == pytest.approx([0.0, -9.0])
 
 
 def test_leaderboard_ignores_extra_quantiles():
@@ -229,12 +231,110 @@ def test_leaderboard_ignores_extra_quantiles():
     rows = join([f.to_record(T0) for f in forecasts], {iso(target): 55500.0})
     assert any(row.tau == 0.999 for row in rows)
     without_extra = [row for row in rows if row.tau != 0.999]
-    board = arena.leaderboard(rows, "24-48h", min_targets=1)
-    assert board == arena.leaderboard(without_extra, "24-48h", min_targets=1)
+    reference = {"issuer": "baseline", "model_id": "m"}
+    board = arena.leaderboard(rows, "24-48h", min_targets=1, skill_reference=reference)
+    assert board == arena.leaderboard(without_extra, "24-48h", min_targets=1, skill_reference=reference)
     assert board[1]["issuer"] == "gert"
     assert board[1]["rank"] == 2
     assert board[1]["mean_quantile_score"] == 2192.5
     assert board[1]["top_quantile_coverage"] == 0.0
+
+
+REFERENCE = ("gert-baseline", "official-plus-static-residual-v1")
+
+
+def arena_rows(issuer, model_id, start, error):
+    """A day of 25–48 h leads with constant error against the same actual load."""
+    issued = T0 + timedelta(hours=start)
+    q = {tau: 50000 + error for tau in (0.5, 0.9, 0.95, 0.99)}
+    targets = [issued + timedelta(hours=h) for h in range(25, 49)]
+    forecasts = [Forecast(issuer, model_id, "ERCOT_SYSTEM", issued, t, q).to_record(issued) for t in targets]
+    return join(forecasts, {iso(t): 50000 for t in targets})
+
+
+@pytest.mark.parametrize("overlap", [0, 1, 23])
+def test_leaderboard_short_overlap_preserves_other_rows(overlap):
+    rows = arena_rows(*REFERENCE, 0, 100) + arena_rows("gert", "m", 0, 50)
+    before = arena.leaderboard(rows, "24-48h")
+    newcomer = arena_rows("arena:new", "m", 24 - overlap, 0)
+    board = arena.leaderboard(rows + newcomer, "24-48h")
+    assert board[:-1] == before
+    assert board[-1]["issuer"] == "arena:new"
+    assert board[-1]["common_targets"] == overlap
+    assert board[-1]["rank"] is board[-1]["skill_vs_reference"] is None
+    assert board[-1]["mean_quantile_score"] is board[-1]["top_quantile_coverage"] is None
+
+
+def test_leaderboard_uses_each_entrys_own_reference_hours():
+    rows = arena_rows(*REFERENCE, 0, 100) + arena_rows(*REFERENCE, 24, 1000)
+    rows += arena_rows("arena:one", "m", 0, 50) + arena_rows("arena:two", "m", 24, 100)
+    # Day two has higher absolute loss but greater improvement over its reference.
+    # An unpaired third day with missed P99 forecasts must not affect coverage.
+    rows += arena_rows("arena:two", "m", 48, -100)
+    board = arena.leaderboard(rows, "24-48h")
+    assert [r["issuer"] for r in board] == ["arena:two", "arena:one", "gert-baseline"]
+    assert [r["rank"] for r in board] == [1, 2, 3]
+    assert [r["common_targets"] for r in board] == [24, 24, 48]
+    assert [r["mean_quantile_score"] for r in board] == [16.5, 8.25, 90.75]
+    assert [r["skill_vs_reference"] for r in board] == pytest.approx([0.9, 0.5, 0.0])
+    assert board[0]["top_quantile_coverage"] == 1.0
+
+
+def test_leaderboard_requires_both_reference_identifiers():
+    rows = arena_rows(REFERENCE[0], "sibling", 0, 300) + arena_rows("gert", REFERENCE[1], 0, 100)
+    board = arena.leaderboard(rows, "24-48h")
+    assert len(board) == 2
+    assert all(r["common_targets"] == 0 and r["rank"] is None for r in board)
+
+
+def test_leaderboard_zero_reference_loss_has_no_skill_or_rank():
+    rows = arena_rows(*REFERENCE, 0, 0) + arena_rows("gert", "m", 0, 50)
+    board = arena.leaderboard(rows, "24-48h")
+    assert len(board) == 2
+    assert all(r["common_targets"] == 24 for r in board)
+    assert all(r["rank"] is None and r["skill_vs_reference"] is None for r in board)
+
+
+def test_leaderboard_ranks_before_rounding_display_losses():
+    rows = arena_rows(*REFERENCE, 0, 0.02) + arena_rows("gert", "m", 0, 0.01)
+    board = arena.leaderboard(rows, "24-48h")
+    assert [r["mean_quantile_score"] for r in board] == [0.0, 0.0]
+    assert [r["issuer"] for r in board] == ["gert", "gert-baseline"]
+    assert [r["skill_vs_reference"] for r in board] == pytest.approx([0.5, 0.0])
+
+
+def test_leaderboard_requires_four_quantiles_from_both_models():
+    reference = arena_rows(*REFERENCE, 0, 100)
+    entry = arena_rows("gert", "m", 0, 50)
+    # Remove P50 on one reference hour and P99 on a different entry hour.
+    board = arena.leaderboard(reference[1:] + entry[:-1], "24-48h")
+    assert {r["issuer"]: r["common_targets"] for r in board} == {"gert-baseline": 23, "gert": 22}
+
+
+def test_published_leaderboard_follows_spec_and_first_observation(tmp_path):
+    ledger = Ledger(tmp_path / "ledger")
+    spec, _ = gates.load_spec()
+    spec["skill_reference"] = {"issuer": "gert-baseline", "model_id": "test-reference"}
+    spec_path = tmp_path / "test-spec.json"
+    spec_path.write_text(json.dumps(spec))
+    spec, digest = gates.load_spec(spec_path)
+    targets = [T0 + timedelta(hours=h) for h in range(25, 49)]
+    for issuer, model, load in (("gert-baseline", "test-reference", 50100), ("gert", "m", 50050)):
+        q = {level: load for level in (0.5, 0.9, 0.95, 0.99)}
+        ledger.append_forecasts([Forecast(issuer, model, "ERCOT_SYSTEM", T0, t, q) for t in targets], T0)
+    for day, load in [(3, 50000), (4, 60000)]:
+        ledger.append_observations([Observation("ERCOT_SYSTEM", t, load, "test") for t in targets],
+                                   written_at=T0 + timedelta(days=day))
+    public = tmp_path / "public"
+    run.score_and_publish(ledger, public, spec, digest, T0 + timedelta(days=5))
+    published = json.loads((public / "leaderboard.json").read_text())
+    assert published["skill_reference"] == spec["skill_reference"]
+    assert published["minimum_paired_hours"] == 24
+    row = published["buckets"]["24-48h"][0]
+    assert row["issuer"] == "gert" and row["common_targets"] == 24
+    assert row["skill_vs_reference"] == pytest.approx(0.5)
+    assert row["top_quantile_coverage"] == 1.0
+    assert not published["buckets"]["48-96h"]
 
 
 # -- bulletin --------------------------------------------------------------

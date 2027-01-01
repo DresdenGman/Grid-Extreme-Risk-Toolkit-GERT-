@@ -42,18 +42,30 @@ Rules:
 
 ## How you are scored
 
-The leaderboard ranks all entrants on P50, P90, P95 and P99. The ledger
-records extra levels such as P99.9, but they do not affect the ranking.
-The coverage column shows the fraction of common hours when observed load
-was at or below the P99 forecast.
+Within each lead-time bucket the leaderboard pairs your entry with the
+[`skill_reference`](../observatory/gate_spec.json) by both issuer
+(`gert-baseline`) and model (`official-plus-static-residual-v1`). A paired
+hour needs an observation and forecasts from both models at P50, P90, P95
+and P99. The ledger records extra levels such as P99.9, but they do not
+affect the ranking.
 
-Scores are computed from the ledger alone (`observatory/scoring.py`):
+**Hours can differ across rows.** Your entry might overlap the reference
+on Monday and another entry on Tuesday. Adding a competitor can change
+your rank without changing your hours or scores. In `leaderboard.json`,
+`common_targets` counts the hours paired for that row. Below 24 paired
+hours the page shows “Not ranked yet” and the count.
 
-- The mean quantile score (pinball loss) on the target hours that every ranked
-  entrant forecast;
-- Coverage of each quantile, and the longest run of consecutive misses;
-- The anytime-valid coverage and skill gates in `observatory/gates.py`. These
-  are the same gates GERT's own model must pass.
+For each pair, average [pinball loss](../observatory/scoring.py) across
+the four levels and those same hours for each model. Skill is
+`1 − entry mean loss / reference mean loss`, highest first. A skill of
+10% means 10% less loss than the reference on your paired hours. If the
+reference loss is zero, skill is undefined and the row has no rank. P99
+coverage is the fraction of paired hours when actual load was at or below
+the entry's P99 forecast.
+
+Separate ledger diagnostics include coverage at each quantile and the
+longest run of consecutive misses. The anytime-valid coverage and skill
+[gates](../observatory/gates.py) are the same ones GERT's own model must pass.
 
 Observed load is ERCOT's NP6-345-CD actual system load, **as first
 published**. Later revisions are kept in the ledger but do not change past

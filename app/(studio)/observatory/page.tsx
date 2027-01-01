@@ -116,6 +116,66 @@ function HourlyForecasts({ hours }: { hours: FanHour[] }) {
   );
 }
 
+const arenaPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 });
+
+function ArenaLeaderboard({ leaderboard }: { leaderboard: ObservatoryData['leaderboard'] }) {
+  if (!leaderboard) {
+    return <p className="mt-3 text-sm text-[#6d6b66]">Leaderboard data is unavailable.</p>;
+  }
+  const board = leaderboard.buckets['24-48h'] ?? [];
+  const reference = leaderboard.skill_reference;
+  const minimum = leaderboard.minimum_paired_hours ?? 24;
+  return (
+    <>
+      {board.length > 0 && !reference ? (
+        <p className="mt-3 text-sm text-[#514e48]">These earlier results compare hours shared by all ranked entries.</p>
+      ) : (
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-[#514e48]">
+          Each entry needs at least {minimum} paired hours with the reference
+          {reference && <> <code className="[overflow-wrap:anywhere]">{reference.issuer}/{reference.model_id}</code></>}.{' '}
+          <strong>Hours can differ across rows.</strong> Higher skill ranks first. A skill of 10% means 10% less
+          mean pinball loss than the reference on that entry’s own hours. If the reference loss is zero, skill
+          and rank are undefined.
+        </p>
+      )}
+      {board.length ? (
+        <div className="@container mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Arena results">
+          <p className="mb-1 text-xs text-[#514e48] @min-[34rem]:hidden">Scroll across for {reference && 'skill, '}loss and coverage.</p>
+          <table className="w-full min-w-[34rem] table-fixed text-left text-xs [overflow-wrap:anywhere] [&_td]:pr-2 [&_th]:pr-2">
+            <caption className="sr-only">Forecast entries at 24–48 hours lead</caption>
+            <thead className="technical-label text-[#6d6b66]">
+              <tr>
+                <th scope="col" className="w-[15%] py-2">Rank</th>
+                <th scope="col" className="w-1/4">Issuer / model</th>
+                <th scope="col" className="w-[12%]">{reference ? 'Paired hours' : 'Common hours'}</th>
+                {reference && <th scope="col">Skill</th>}
+                <th scope="col">Mean loss</th>
+                <th scope="col">P99 coverage</th>
+              </tr>
+            </thead>
+            <tbody className="font-mono">
+              {board.map((entry) => (
+                <tr key={`${entry.issuer}/${entry.model_id}`} className="border-t border-black/10">
+                  <td className="py-2">{entry.rank ?? (entry.common_targets < minimum ? 'Not ranked yet' : '—')}</td>
+                  <th scope="row" className="py-2 font-normal">
+                    <span className="block text-[#514e48]">{entry.issuer}</span>{' '}{entry.model_id}
+                  </th>
+                  <td>{entry.common_targets}</td>
+                  {reference && <td>{entry.skill_vs_reference == null ? '—' : arenaPercent.format(entry.skill_vs_reference)}</td>}
+                  <td>{entry.mean_quantile_score ?? '—'}</td>
+                  <td>{entry.top_quantile_coverage == null ? '—' : arenaPercent.format(entry.top_quantile_coverage)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-[#6d6b66]">No scored entries yet for this lead time.</p>
+      )}
+    </>
+  );
+}
+
 export default function ObservatoryPage() {
   const [data, setData] = useState<ObservatoryData | null>(null);
 
@@ -140,7 +200,6 @@ export default function ObservatoryPage() {
     hour.official_mw > highest.official_mw ? hour : highest) : null;
   const gert = gates?.results.find((result) => result.issuer === 'gert');
   const counts = gert ? gateCounts(gert.decisions) : null;
-  const board = leaderboard?.buckets['24-48h'] ?? [];
 
   return (
     <div className="max-w-6xl space-y-10 pb-16">
@@ -304,18 +363,7 @@ export default function ObservatoryPage() {
       <section aria-labelledby="arena-heading" className="border-t border-black/20 pt-8">
         <span className="technical-label flex items-center gap-2 text-[#175a73]"><Swords size={14} /> 05 / Arena · 24–48 h lead</span>
         <h2 id="arena-heading" className="display-serif mt-3 text-4xl">Same ledger. Same referee. Anyone can enter.</h2>
-        {board.length ? (
-          <table className="mt-4 w-full text-left text-xs">
-            <thead className="technical-label text-[#6d6b66]"><tr><th className="py-2">Rank</th><th>Issuer</th><th>Model</th><th>Common hours</th><th>Quantile score</th><th>P99 coverage</th></tr></thead>
-            <tbody className="font-mono">
-              {board.map((entry) => (
-                <tr key={`${entry.issuer}-${entry.model_id}`} className="border-t border-black/10"><td className="py-2">{entry.rank}</td><td>{entry.issuer}</td><td>{entry.model_id}</td><td>{entry.common_targets}</td><td>{entry.mean_quantile_score ?? '—'}</td><td>{entry.top_quantile_coverage ?? '—'}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="mt-3 text-sm text-[#6d6b66]">The leaderboard appears once at least 24 common hours have been observed.</p>
-        )}
+        <ArenaLeaderboard leaderboard={leaderboard} />
         <a href={ARENA_URL} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 bg-[#141414] px-5 py-3 text-sm font-semibold text-white">How to submit a forecast <ArrowUpRight size={16} /></a>
       </section>
 

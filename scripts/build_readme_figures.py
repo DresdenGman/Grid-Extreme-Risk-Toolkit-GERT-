@@ -454,7 +454,7 @@ def arena() -> str:
     for i, (name, score) in enumerate((("?", "—"), ("?", "—"), ("?", "—"))):
         board.append(f'<text class="mono" x="760" y="{150 + i * 30}" font-size="13" fill="{INK}">{i + 1}. {name}  {score}</text>')
     body = f"""
-<text class="label" x="40" y="40">The arena · same ledger, same gates, same observations for everyone</text>
+<text class="label" x="40" y="40">The arena · same gates and reference, hours can differ across rows</text>
 {''.join(rows)}
 <rect x="420" y="150" width="200" height="100" fill="{INK}"/>
 <text class="mono" x="520" y="190" font-size="14" text-anchor="middle" fill="{PAPER}">LEDGER</text>
@@ -465,10 +465,10 @@ def arena() -> str:
 <rect x="740" y="110" width="190" height="150" fill="{PAPER}" stroke="{INK}"/>
 <text class="label" x="760" y="130">leaderboard</text>
 {''.join(board)}
-<text class="sans" x="760" y="250" font-size="11" fill="{MUTED}">opens after 24 common hours</text>
+<text class="sans" x="760" y="250" font-size="11" fill="{MUTED}">24+ paired hours to rank</text>
 <text class="sans" x="40" y="330" font-size="12" fill="{MUTED}">Submit by pull request (arena/README.md). Illustration; the live board is on /observatory.</text>
 """
-    return frame(960, 350, body, "Arena", "Forecasters submit to the same ledger and are ranked by the same rules. Illustration.")
+    return frame(960, 350, body, "Arena", "Entries need at least 24 paired hours with the reference to rank. Hours can differ across rows. Illustration.")
 
 
 FIGURES = {
