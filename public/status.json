@@ -1,14 +1,15 @@
 {
- "generated_at": "2027-01-01T07:39:15Z",
+ "generated_at": "2027-01-01T20:30:25Z",
  "ledger": {
-  "records": 602,
-  "head": "7d22942b639883cdb868f847457b02db16496d6c9943488bed24acd418263077",
+  "records": 703,
+  "head": "1341053fde266e3ab46d9dd23ae5607c3abf47f1c49300c9ac25fac263f74ee4",
   "records_by_kind": {
    "gate_spec": 1,
-   "observation": 264,
-   "forecast": 315,
-   "bulletin": 21,
-   "source_health": 1
+   "observation": 288,
+   "forecast": 389,
+   "bulletin": 22,
+   "source_health": 2,
+   "model_card": 1
   }
  },
  "this_cycle": {
@@ -44,9 +45,9 @@
     "consecutive_failures": 0
    }
   },
-  "observations_written": 0,
+  "observations_written": 24,
   "tracker_updates": 0,
-  "forecasts_written": 15,
+  "forecasts_written": 74,
   "arena": [],
   "snapshots": {
    "official": 1,
@@ -56,19 +57,204 @@
    "actual": 3,
    "weather": 4
   },
-  "log": [
-   "no trained uncertainty layer found; issuing official and baseline-free forecasts only"
-  ]
+  "log": []
  },
  "model": {
   "id": "gert-uncertainty-layer-v2",
-  "trained": false,
-  "metadata": {}
+  "trained": true,
+  "metadata": {
+   "bootstrap_note": "day-ahead pairs only (horizon fixed at 24 h, no ensemble spread); per-horizon behaviour is learned online by ACI and by --from-ledger retraining",
+   "retrospective_holdout": {
+    "coverage_q50_static": 0.1181,
+    "coverage_q50_with_aci": 0.4704,
+    "coverage_q90_static": 0.7023,
+    "coverage_q90_with_aci": 0.8912,
+    "coverage_q95_static": 0.8833,
+    "coverage_q95_with_aci": 0.9481,
+    "coverage_q99_static": 0.9949,
+    "coverage_q99_with_aci": 0.9926,
+    "feedback_delay_h": 24,
+    "kind": "retrospective holdout, not a gate",
+    "n": 2160,
+    "official_mae_mw": 679.0
+   },
+   "tail_model": {
+    "n_excess": 1748,
+    "scale": 799.36,
+    "shape_xi": 0.11809,
+    "threshold": 2022.0,
+    "threshold_quantile": 0.95
+   },
+   "trained_at": "2027-01-01T17:31:23Z",
+   "training_rows": 34961,
+   "training_source": "EIA-930 six-month bulk files: ERCO day-ahead demand forecast and demand; Open-Meteo historical-forecast temperature"
+  }
  },
  "aci": {
   "eta": 0.05,
   "scale_decay": 0.02,
-  "states": {}
+  "states": {
+   "0.5|0-6h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|24-48h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|48-96h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|6-24h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.5|96-168h": {
+    "tau": 0.5,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|0-6h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|24-48h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|48-96h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|6-24h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.95|96-168h": {
+    "tau": 0.95,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|0-6h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|24-48h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|48-96h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|6-24h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.99|96-168h": {
+    "tau": 0.99,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|0-6h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|24-48h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|48-96h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|6-24h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   },
+   "0.9|96-168h": {
+    "tau": 0.9,
+    "offset": 0.0,
+    "scale": 500.0,
+    "n": 0,
+    "misses": 0,
+    "last_target": ""
+   }
+  }
  },
  "gate_overall": "undecided",
  "snapshot_integrity_errors": []

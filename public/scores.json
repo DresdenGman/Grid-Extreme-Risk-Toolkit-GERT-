@@ -1,5 +1,5 @@
 {
- "generated_at": "2027-01-01T07:39:15Z",
+ "generated_at": "2027-01-01T20:30:25Z",
  "observation_policy": "first",
  "rows": [
   {
@@ -7,10 +7,10 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "0-6h",
    "tau": 0.5,
-   "n": 72,
-   "coverage": 0.5,
-   "coverage_error": 0.0,
-   "mean_pinball": 297.1031736111115,
+   "n": 80,
+   "coverage": 0.4625,
+   "coverage_error": -0.03749999999999998,
+   "mean_pinball": 292.4672312500003,
    "longest_exceedance_run": 5
   },
   {
@@ -18,32 +18,32 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "24-48h",
    "tau": 0.5,
-   "n": 45,
-   "coverage": 0.15555555555555556,
-   "coverage_error": -0.34444444444444444,
-   "mean_pinball": 464.01183333333313,
-   "longest_exceedance_run": 26
+   "n": 51,
+   "coverage": 0.13725490196078433,
+   "coverage_error": -0.3627450980392157,
+   "mean_pinball": 497.2432647058821,
+   "longest_exceedance_run": 32
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "48-96h",
    "tau": 0.5,
-   "n": 22,
-   "coverage": 0.09090909090909091,
-   "coverage_error": -0.40909090909090906,
-   "mean_pinball": 420.404772727273,
-   "longest_exceedance_run": 10
+   "n": 26,
+   "coverage": 0.07692307692307693,
+   "coverage_error": -0.4230769230769231,
+   "mean_pinball": 471.0138461538463,
+   "longest_exceedance_run": 14
   },
   {
    "issuer": "ercot-official",
    "model_id": "np3-561-cd-seven-day",
    "bucket": "6-24h",
    "tau": 0.5,
-   "n": 50,
-   "coverage": 0.28,
-   "coverage_error": -0.21999999999999997,
-   "mean_pinball": 493.50422,
+   "n": 56,
+   "coverage": 0.26785714285714285,
+   "coverage_error": -0.23214285714285715,
+   "mean_pinball": 500.5094821428571,
    "longest_exceedance_run": 13
   },
   {
@@ -51,10 +51,10 @@
    "model_id": "np3-561-cd-seven-day",
    "bucket": "96-168h",
    "tau": 0.5,
-   "n": 15,
-   "coverage": 0.06666666666666667,
-   "coverage_error": -0.43333333333333335,
-   "mean_pinball": 796.9556666666666,
+   "n": 22,
+   "coverage": 0.18181818181818182,
+   "coverage_error": -0.3181818181818182,
+   "mean_pinball": 710.6884090909091,
    "longest_exceedance_run": 11
   }
  ]
