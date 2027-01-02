@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Verified observatory cycles publish to GitHub Pages for the Vercel dashboard, including persistent outage records.
+
 - **GERT Observatory** (`observatory/`, `docs/OBSERVATORY.md`): a prospective,
   hash-chained forecast ledger with content-addressed snapshots of every
   upstream response. It runs every six hours on GitHub Actions and commits to

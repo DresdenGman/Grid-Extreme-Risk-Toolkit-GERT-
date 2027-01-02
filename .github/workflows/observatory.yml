@@ -13,15 +13,16 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-
 concurrency:
   group: observatory-ledger
   cancel-in-progress: false
 
 jobs:
   cycle:
+    permissions:
+      contents: write
+    outputs:
+      outage: ${{ steps.cycle.outputs.outage }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -79,8 +80,29 @@ jobs:
           git commit -q -m "cycle $(date -u +%Y-%m-%dT%H:%MZ) head ${HEAD_HASH:0:16}"
           git push origin observatory-ledger
 
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ledger-data/public
+
+  deploy:
+    needs: cycle
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  report:
+    needs: [cycle, deploy]
+    if: needs.cycle.outputs.outage == 'true'
+    runs-on: ubuntu-latest
+    steps:
       - name: Report persistent source outage
-        if: steps.cycle.outputs.outage == 'true'
         run: |
           echo "::error::ERCOT forecast or actual load missing for at least two consecutive cycles. See public/status.json on observatory-ledger."
           exit 1

@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import nextConfig from '../../next.config.mjs';
 import { dataAge, fanRows, formatProbability, gateCounts, loadObservatory, tightestHours, type AdequacyHour, type GateDecision } from '../../lib/observatory';
 
 describe('observatory artifacts', () => {
+  it('allows the observatory page to fetch artifacts from GitHub Pages', async () => {
+    const rules = await nextConfig.headers!();
+    const policy = rules
+      .filter(({ source }) => source === '/observatory' || source === '/(.*)')
+      .flatMap(({ headers }) => headers)
+      .find(({ key }) => key === 'Content-Security-Policy');
+    const connect = policy?.value.split(';').map((directive) => directive.trim().split(/\s+/))
+      .find(([name]) => name === 'connect-src');
+    expect(connect).toContain('https://dresdengman.github.io');
+  });
+
   it('formats age boundaries and flags only data older than 12 hours', () => {
     const now = Date.parse('2026-12-27T12:00:00Z');
     const ago = (ms: number) => new Date(now - ms).toISOString();
