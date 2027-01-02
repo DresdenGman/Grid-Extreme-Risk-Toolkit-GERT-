@@ -1,14 +1,14 @@
 {
- "generated_at": "2027-01-01T20:30:25Z",
+ "generated_at": "2027-01-02T07:09:04Z",
  "ledger": {
-  "records": 703,
-  "head": "1341053fde266e3ab46d9dd23ae5607c3abf47f1c49300c9ac25fac263f74ee4",
+  "records": 778,
+  "head": "6e711549d984631822955eb0f051d73669271f31d55ae42b3ad128d81a5c41c4",
   "records_by_kind": {
    "gate_spec": 1,
    "observation": 288,
-   "forecast": 389,
-   "bulletin": 22,
-   "source_health": 2,
+   "forecast": 462,
+   "bulletin": 23,
+   "source_health": 3,
    "model_card": 1
   }
  },
@@ -45,9 +45,9 @@
     "consecutive_failures": 0
    }
   },
-  "observations_written": 24,
+  "observations_written": 0,
   "tracker_updates": 0,
-  "forecasts_written": 74,
+  "forecasts_written": 73,
   "arena": [],
   "snapshots": {
    "official": 1,
