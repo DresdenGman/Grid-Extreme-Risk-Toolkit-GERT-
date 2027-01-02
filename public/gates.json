@@ -1,6 +1,154 @@
 {
- "generated_at": "2027-01-02T07:09:04Z",
+ "generated_at": "2027-01-02T18:44:04Z",
  "spec_version": "2.0",
  "spec_sha256": "b8b6d8b8e3deb31f0b0c519e89923dbde707d75edcba1aa194080e76a05a3531",
- "results": []
+ "results": [
+  {
+   "issuer": "gert",
+   "model_id": "gert-uncertainty-layer-v2",
+   "overall": "undecided",
+   "decisions": [
+    {
+     "name": "coverage q50",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.45,
+      0.55
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "6-24h"
+    },
+    {
+     "name": "coverage q90",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.87,
+      0.93
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "6-24h"
+    },
+    {
+     "name": "coverage q95",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.93,
+      0.97
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "6-24h"
+    },
+    {
+     "name": "coverage q99",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.98,
+      1.0
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "6-24h"
+    },
+    {
+     "name": "skill vs reference (block win rate)",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.5,
+      1.0
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "6-24h"
+    },
+    {
+     "name": "coverage q50",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.45,
+      0.55
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "24-48h"
+    },
+    {
+     "name": "coverage q90",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.87,
+      0.93
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "24-48h"
+    },
+    {
+     "name": "coverage q95",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.93,
+      0.97
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "24-48h"
+    },
+    {
+     "name": "coverage q99",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.98,
+      1.0
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "24-48h"
+    },
+    {
+     "name": "skill vs reference (block win rate)",
+     "status": "undecided",
+     "estimate": null,
+     "cs_lower": 0.0,
+     "cs_upper": 1.0,
+     "band": [
+      0.5,
+      1.0
+     ],
+     "n_hours": 0,
+     "n_blocks": 0,
+     "bucket": "24-48h"
+    }
+   ]
+  }
+ ]
 }

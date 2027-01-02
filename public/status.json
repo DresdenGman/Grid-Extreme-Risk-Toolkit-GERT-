@@ -1,14 +1,14 @@
 {
- "generated_at": "2027-01-02T07:09:04Z",
+ "generated_at": "2027-01-02T18:44:04Z",
  "ledger": {
-  "records": 778,
-  "head": "6e711549d984631822955eb0f051d73669271f31d55ae42b3ad128d81a5c41c4",
+  "records": 878,
+  "head": "723cc71fe0b9f34e299ef0c9b6fae4a022d212ea602ea699636cff135881985e",
   "records_by_kind": {
    "gate_spec": 1,
-   "observation": 288,
-   "forecast": 462,
-   "bulletin": 23,
-   "source_health": 3,
+   "observation": 312,
+   "forecast": 536,
+   "bulletin": 24,
+   "source_health": 4,
    "model_card": 1
   }
  },
@@ -45,9 +45,9 @@
     "consecutive_failures": 0
    }
   },
-  "observations_written": 0,
-  "tracker_updates": 0,
-  "forecasts_written": 73,
+  "observations_written": 24,
+  "tracker_updates": 16,
+  "forecasts_written": 74,
   "arena": [],
   "snapshots": {
    "official": 1,
@@ -96,11 +96,11 @@
   "states": {
    "0.5|0-6h": {
     "tau": 0.5,
-    "offset": 0.0,
-    "scale": 500.0,
-    "n": 0,
+    "offset": -49.804741673279196,
+    "scale": 494.499437409568,
+    "n": 4,
     "misses": 0,
-    "last_target": ""
+    "last_target": "2027-01-02T02:00:00Z|2027-01-01T20:00:00Z"
    },
    "0.5|24-48h": {
     "tau": 0.5,
@@ -136,11 +136,11 @@
    },
    "0.95|0-6h": {
     "tau": 0.95,
-    "offset": 0.0,
-    "scale": 500.0,
-    "n": 0,
+    "offset": -4.980474167327924,
+    "scale": 494.499437409568,
+    "n": 4,
     "misses": 0,
-    "last_target": ""
+    "last_target": "2027-01-02T02:00:00Z|2027-01-01T20:00:00Z"
    },
    "0.95|24-48h": {
     "tau": 0.95,
@@ -176,11 +176,11 @@
    },
    "0.99|0-6h": {
     "tau": 0.99,
-    "offset": 0.0,
-    "scale": 500.0,
-    "n": 0,
+    "offset": -0.9960948334655848,
+    "scale": 494.499437409568,
+    "n": 4,
     "misses": 0,
-    "last_target": ""
+    "last_target": "2027-01-02T02:00:00Z|2027-01-01T20:00:00Z"
    },
    "0.99|24-48h": {
     "tau": 0.99,
@@ -216,11 +216,11 @@
    },
    "0.9|0-6h": {
     "tau": 0.9,
-    "offset": 0.0,
-    "scale": 500.0,
-    "n": 0,
+    "offset": -9.960948334655837,
+    "scale": 494.499437409568,
+    "n": 4,
     "misses": 0,
-    "last_target": ""
+    "last_target": "2027-01-02T02:00:00Z|2027-01-01T20:00:00Z"
    },
    "0.9|24-48h": {
     "tau": 0.9,
