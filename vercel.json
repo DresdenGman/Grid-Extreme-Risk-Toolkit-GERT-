@@ -1,0 +1,7 @@
+{
+  "build": {
+    "env": {
+      "NEXT_PUBLIC_OBSERVATORY_URL": "https://dresdengman.github.io/Grid-Extreme-Risk-Toolkit-GERT-/"
+    }
+  }
+}

@@ -209,11 +209,32 @@ NEXT_PUBLIC_OBSERVATORY_URL=<url of ledger-data/public> npm run dev   # then ope
 ```
 
 `public/observatory/` holds a seed copy of one real cycle (2026-12-12), so
-the page renders without the ledger branch. For live data, point
-`NEXT_PUBLIC_OBSERVATORY_URL` at the published JSON on the
-`observatory-ledger` branch. Raw GitHub URLs only work while the repository
-is public; for a private repository, serve the branch from another static
-host.
+local development uses that copy when `NEXT_PUBLIC_OBSERVATORY_URL` is unset.
+
+## Publishing live cycles
+
+In the repository's **Settings → Pages → Build and deployment**, select
+**GitHub Actions** as the source once. After verification and the ledger
+commit, the workflow uploads `ledger-data/public` and deploys it to Pages.
+A persistent outage fails the reporting job after the outage record is live.
+
+The checked-in Vercel build environment points to
+`https://dresdengman.github.io/Grid-Extreme-Risk-Toolkit-GERT-/`.
+Run a fresh Vercel build to embed this URL in the browser bundle.
+
+For release acceptance, run the Observatory workflow once. Request its output
+with the rebuilt app's origin (scheme and host) in `APP_ORIGIN`:
+
+```bash
+curl -i -H "Origin: $APP_ORIGIN" https://dresdengman.github.io/Grid-Extreme-Risk-Toolkit-GERT-/status.json
+```
+
+Check for HTTP 200, an `Access-Control-Allow-Origin` of `*` or the app's
+origin, and a positive `Cache-Control: max-age` measured in minutes
+(divide seconds by 60). Open `/observatory` on the rebuilt app and confirm
+in the browser's Network panel that the Pages request succeeds. Compare
+the displayed cycle time with `generated_at` in the response and verify
+that it is less than 12 hours old.
 
 ## Known limits
 
